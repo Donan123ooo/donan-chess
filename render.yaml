@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: donan-chess-server
+    runtime: node
+    plan: free
+    buildCommand: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install --no-audit --no-fund && npm run build
+    startCommand: node server/index.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DONAN_DISABLE_TUNNEL
+        value: "1"
+      - key: ELECTRON_SKIP_BINARY_DOWNLOAD
+        value: "1"

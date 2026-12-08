@@ -1,0 +1,62 @@
+{
+  "name": "chess-com-clone",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "app": "npm.cmd run build && electron electron/main.cjs",
+    "build:app": "tsc --noEmit && vite build && electron-builder --win portable",
+    "build:apk": "powershell -ExecutionPolicy Bypass -File Build-AndroidAPK.ps1"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.1",
+    "chess.js": "^1.4.0",
+    "lucide-react": "^1.88.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "stockfish.js": "^10.0.2",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.11"
+  },
+  "build": {
+    "appId": "com.donanchess.desktop",
+    "productName": "Donan Chess",
+    "directories": {
+      "output": "dist-app"
+    },
+    "asarUnpack": [
+      "server/bin/**/*"
+    ],
+    "files": [
+      "dist/**/*",
+      "server/**/*",
+      "electron/**/*",
+      "public/icon-512.png",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "public/icon-512.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "DonanChess-Portable.exe"
+    }
+  }
+}

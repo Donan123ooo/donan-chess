@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Donan Chess</string>
+    <string name="title_activity_main">Donan Chess</string>
+    <string name="package_name">com.donanchess.app</string>
+    <string name="custom_url_scheme">com.donanchess.app</string>
+</resources>

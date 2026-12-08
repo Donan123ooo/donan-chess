@@ -1,0 +1,1756 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { Chess } from 'chess.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+
+const TIME_CONTROLS_MAP = {
+  '1+0': { id: '1+0', label: '1 min', category: 'bullet', initialMs: 60_000, incrementMs: 0 },
+  '1+1': { id: '1+1', label: '1 | 1', category: 'bullet', initialMs: 60_000, incrementMs: 1_000 },
+  '2+1': { id: '2+1', label: '2 | 1', category: 'bullet', initialMs: 120_000, incrementMs: 1_000 },
+  '3+0': { id: '3+0', label: '3 min', category: 'blitz', initialMs: 180_000, incrementMs: 0 },
+  '3+2': { id: '3+2', label: '3 | 2', category: 'blitz', initialMs: 180_000, incrementMs: 2_000 },
+  '5+0': { id: '5+0', label: '5 min', category: 'blitz', initialMs: 300_000, incrementMs: 0 },
+  '10+0': { id: '10+0', label: '10 min', category: 'rapid', initialMs: 600_000, incrementMs: 0 },
+  '15+10': { id: '15+10', label: '15 | 10', category: 'rapid', initialMs: 900_000, incrementMs: 10_000 },
+  '30+0': { id: '30+0', label: '30 min', category: 'rapid', initialMs: 1_800_000, incrementMs: 0 },
+  unlimited: { id: 'unlimited', label: '∞', category: 'unlimited', initialMs: 0, incrementMs: 0 },
+};
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function randomCode(len = 6) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function getLanIps() {
+  const ips = [];
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
+        ips.push(net.address);
+      }
+    }
+  }
+  // Prefer typical home/office Wi-Fi LAN IPs first (192.168.*, 10.*) over virtual adapters
+  ips.sort((a, b) => {
+    const score = (ip) =>
+      ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : ip.startsWith('172.') ? 2 : 3;
+    return score(a) - score(b);
+  });
+  return ips;
+}
+
+/**
+ * Standard FIDE / Chess.com Elo:
+ * - Provisional (< 15 games in category): K = 40
+ * - Established (< 2100): K = 24
+ * - Master (>= 2100): K = 16
+ */
+function computeStandardElo(playerRating, opponentRating, score, gamesInCategory = 15) {
+  const k = gamesInCategory < 15 ? 40 : playerRating >= 2100 ? 16 : 24;
+  const expected = 1 / (1 + Math.pow(10, (opponentRating - playerRating) / 400));
+  return Math.round(k * (score - expected));
+}
+
+const DEFAULT_AVATAR = { emoji: '♘', bg: 'linear-gradient(135deg, #6fa43c 0%, #3d6e22 100%)' };
+
+function defaultStatsForRatings(ratings = { bullet: 1000, blitz: 1000, rapid: 1000 }) {
+  return {
+    bullet: { games: 0, wins: 0, losses: 0, draws: 0, peak: ratings.bullet ?? 1000 },
+    blitz: { games: 0, wins: 0, losses: 0, draws: 0, peak: ratings.blitz ?? 1000 },
+    rapid: { games: 0, wins: 0, losses: 0, draws: 0, peak: ratings.rapid ?? 1000 },
+  };
+}
+
+function normalizeHandle(raw) {
+  const h = String(raw || '').trim().toLowerCase();
+  if (!/^[a-z0-9_.]{3,20}$/.test(h)) return null;
+  return h;
+}
+
+function hashPassword(password, existingSalt = null) {
+  const salt = existingSalt || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, hex] = stored.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const target = Buffer.from(hex, 'hex');
+  if (derived.length !== target.length) return false;
+  return crypto.timingSafeEqual(derived, target);
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Private-Network': 'true',
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('Body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (total === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+export function startServer(port = Number(process.env.PORT || 3001)) {
+  const dataDir = process.env.CHESS_DATA_DIR || path.join(__dirname, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  const dbPath = path.join(dataDir, 'db.json');
+
+  let db = { users: {}, sessions: {} };
+  try {
+    if (fs.existsSync(dbPath)) {
+      const raw = fs.readFileSync(dbPath, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.users === 'object') {
+        db = {
+          users: parsed.users || {},
+          sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+        };
+      }
+    }
+  } catch {
+    db = { users: {}, sessions: {} };
+  }
+
+  function hydrateUserShape(user) {
+    if (!user.ratings) user.ratings = { bullet: 800, blitz: 950, rapid: 1050 };
+    if (!user.avatar) user.avatar = { ...DEFAULT_AVATAR };
+    if (typeof user.bio !== 'string') user.bio = '';
+    if (!user.stats) user.stats = defaultStatsForRatings(user.ratings);
+    for (const cat of ['bullet', 'blitz', 'rapid']) {
+      if (!user.stats[cat]) {
+        user.stats[cat] = { games: 0, wins: 0, losses: 0, draws: 0, peak: user.ratings[cat] ?? 1000 };
+      }
+      if (typeof user.stats[cat].peak !== 'number') {
+        user.stats[cat].peak = user.ratings[cat] ?? 1000;
+      }
+    }
+    if (!Array.isArray(user.ratingHistory)) user.ratingHistory = [];
+    if (!Array.isArray(user.recentMatches)) user.recentMatches = [];
+    if (!Array.isArray(user.friends)) user.friends = [];
+    if (!Array.isArray(user.incomingRequests)) user.incomingRequests = [];
+    if (!Array.isArray(user.outgoingRequests)) user.outgoingRequests = [];
+    if (typeof user.winStreak !== 'number') user.winStreak = 0;
+    if (typeof user.bestWinStreak !== 'number') user.bestWinStreak = 0;
+    return user;
+  }
+
+  for (const u of Object.values(db.users)) {
+    hydrateUserShape(u);
+  }
+
+  let saveTimer = null;
+  function scheduleSave() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      try {
+        const tmp = dbPath + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
+        fs.renameSync(tmp, dbPath);
+      } catch {
+        // ignore write errors
+      }
+    }, 150);
+  }
+
+  /** @type {Map<string, Set<import('ws').WebSocket>>} */
+  const connections = new Map();
+  /** @type {Map<string, any>} */
+  const rooms = new Map();
+  /** @type {Map<string, any>} */
+  const challenges = new Map();
+  /** @type {Map<string, { userId: string, joinedAt: number }>} */
+  const matchQueue = new Map();
+
+  function getUserStatus(userId) {
+    for (const room of rooms.values()) {
+      if (room.status === 'active' && (room.whiteId === userId || room.blackId === userId)) {
+        return 'in_game';
+      }
+    }
+    const set = connections.get(userId);
+    return set && set.size > 0 ? 'online' : 'offline';
+  }
+
+  function toUserSummary(user) {
+    if (!user) return null;
+    hydrateUserShape(user);
+    return {
+      id: user.id,
+      handle: user.handle || undefined,
+      isRegistered: Boolean(user.handle && user.passwordHash),
+      username: user.username,
+      tag: user.tag,
+      friendCode: user.friendCode,
+      flag: user.flag || '🇻🇳',
+      avatar: user.avatar || DEFAULT_AVATAR,
+      bio: user.bio || '',
+      joinedAt: user.createdAt,
+      ratings: user.ratings,
+      stats: user.stats,
+      winStreak: user.winStreak || 0,
+      bestWinStreak: user.bestWinStreak || 0,
+      status: getUserStatus(user.id),
+    };
+  }
+
+  function computeCategoryRank(userId, category) {
+    const eligible = Object.values(db.users)
+      .filter((u) => Boolean(u.handle && u.passwordHash) || (u.stats?.[category]?.games || 0) > 0 || u.id === userId)
+      .sort((a, b) => (b.ratings?.[category] ?? 1000) - (a.ratings?.[category] ?? 1000));
+    const idx = eligible.findIndex((u) => u.id === userId);
+    return idx >= 0 ? idx + 1 : undefined;
+  }
+
+  function toFullProfile(user) {
+    if (!user) return null;
+    const summary = toUserSummary(user);
+    return {
+      ...summary,
+      ratingHistory: user.ratingHistory || [],
+      recentMatches: user.recentMatches || [],
+      rankPosition: {
+        bullet: computeCategoryRank(user.id, 'bullet'),
+        blitz: computeCategoryRank(user.id, 'blitz'),
+        rapid: computeCategoryRank(user.id, 'rapid'),
+      },
+    };
+  }
+
+  function issueSession(userId) {
+    const token = 'tk_' + crypto.randomBytes(24).toString('hex');
+    db.sessions[token] = { userId, createdAt: Date.now() };
+    scheduleSave();
+    return token;
+  }
+
+  function getAuthFromReq(req) {
+    const authHeader = String(req.headers.authorization || '');
+    if (!authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    const sess = db.sessions[token];
+    if (!sess) return null;
+    const user = db.users[sess.userId];
+    if (!user) return null;
+    return { token, user };
+  }
+
+  function findUserByHandle(handle) {
+    const h = normalizeHandle(handle);
+    if (!h) return null;
+    for (const u of Object.values(db.users)) {
+      if (u.handle && u.handle.toLowerCase() === h) return u;
+    }
+    return null;
+  }
+
+  function sendToSocket(ws, payload) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(payload));
+    }
+  }
+
+  function sendToUser(userId, payload) {
+    const set = connections.get(userId);
+    if (!set) return;
+    const json = JSON.stringify(payload);
+    for (const ws of set) {
+      if (ws.readyState === 1) ws.send(json);
+    }
+  }
+
+  function broadcastAll(payload) {
+    const json = JSON.stringify(payload);
+    for (const set of connections.values()) {
+      for (const ws of set) {
+        if (ws.readyState === 1) ws.send(json);
+      }
+    }
+  }
+
+  function getOpenRoomsList() {
+    const list = [];
+    for (const r of rooms.values()) {
+      if (r.status === 'waiting' && r.isPublic) {
+        const host = db.users[r.hostId];
+        if (host) {
+          list.push({
+            roomId: r.id,
+            roomCode: r.roomCode,
+            host: toUserSummary(host),
+            timeControlId: r.timeControl.id,
+            timeControlLabel: r.timeControl.label,
+            colorChoice: r.colorChoice,
+            isRated: r.isRated !== false,
+            createdAt: r.createdAt,
+          });
+        }
+      }
+    }
+    return list;
+  }
+
+  function getOnlinePlayersList() {
+    const list = [];
+    for (const uid of connections.keys()) {
+      const set = connections.get(uid);
+      if (!set || set.size === 0) continue;
+      const u = db.users[uid];
+      if (u) list.push(toUserSummary(u));
+    }
+    return list;
+  }
+
+  function getSocialSnapshot(userId) {
+    const user = db.users[userId];
+    if (!user) return null;
+    const friends = (user.friends || [])
+      .map((fid) => db.users[fid])
+      .filter(Boolean)
+      .map(toUserSummary);
+    const incomingRequests = (user.incomingRequests || [])
+      .map((req) => ({
+        from: toUserSummary(db.users[req.fromId]),
+        createdAt: req.createdAt,
+      }))
+      .filter((r) => r.from);
+    const outgoingRequests = (user.outgoingRequests || [])
+      .map((req) => ({
+        to: toUserSummary(db.users[req.toId]),
+        createdAt: req.createdAt,
+      }))
+      .filter((r) => r.to);
+
+    return {
+      user: toUserSummary(user),
+      friends,
+      incomingRequests,
+      outgoingRequests,
+      onlinePlayers: getOnlinePlayersList(),
+      openRooms: getOpenRoomsList(),
+    };
+  }
+
+  function pushSocialUpdate(userId) {
+    const snap = getSocialSnapshot(userId);
+    if (snap) {
+      sendToUser(userId, { type: 'social_update', ...snap });
+    }
+  }
+
+  function broadcastLobbyUpdate() {
+    broadcastAll({
+      type: 'lobby_update',
+      onlinePlayers: getOnlinePlayersList(),
+      openRooms: getOpenRoomsList(),
+    });
+  }
+
+  function serializeRoomForMatch(room) {
+    const white = toUserSummary(db.users[room.whiteId]);
+    const black = toUserSummary(db.users[room.blackId]);
+    let whiteClockMs = room.whiteClockMs;
+    let blackClockMs = room.blackClockMs;
+    if (
+      room.status === 'active' &&
+      room.moves.length > 0 &&
+      whiteClockMs !== null &&
+      blackClockMs !== null
+    ) {
+      const elapsed = Math.max(0, Date.now() - room.lastMoveAt);
+      if (room.chess.turn() === 'w') whiteClockMs = Math.max(0, whiteClockMs - elapsed);
+      else blackClockMs = Math.max(0, blackClockMs - elapsed);
+    }
+    return {
+      roomId: room.id,
+      roomCode: room.roomCode,
+      timeControlId: room.timeControl.id,
+      timeControlLabel: room.timeControl.label,
+      category: room.timeControl.category,
+      incrementMs: room.timeControl.incrementMs,
+      isRated: room.isRated !== false,
+      white,
+      black,
+      fen: room.chess.fen(),
+      turn: room.chess.turn(),
+      moves: room.moves,
+      whiteClockMs,
+      blackClockMs,
+      status: room.status,
+      result: room.result || null,
+      reason: room.reason || null,
+      chat: room.chat,
+    };
+  }
+
+  function createUniqueFriendCode() {
+    let code = randomCode(6);
+    const existing = new Set(Object.values(db.users).map((u) => u.friendCode));
+    while (existing.has(code)) {
+      code = randomCode(6);
+    }
+    return code;
+  }
+
+  function createUniqueRoomCode() {
+    let code = randomCode(6);
+    const existing = new Set(Array.from(rooms.values()).map((r) => r.roomCode));
+    while (existing.has(code)) {
+      code = randomCode(6);
+    }
+    return code;
+  }
+
+  function ensureUser(payload) {
+    const { token, userId, username, flag, avatar } = payload || {};
+    if (token && db.sessions[token]) {
+      const sessUser = db.users[db.sessions[token].userId];
+      if (sessUser) {
+        return hydrateUserShape(sessUser);
+      }
+    }
+    if (userId && db.users[userId]) {
+      const existing = hydrateUserShape(db.users[userId]);
+      if (!existing.handle && username && username.trim()) {
+        existing.username = username.trim().slice(0, 24);
+      }
+      if (!existing.handle && flag) existing.flag = flag;
+      if (!existing.handle && avatar && avatar.emoji && avatar.bg) existing.avatar = avatar;
+      scheduleSave();
+      return existing;
+    }
+
+    const newId = 'u_' + crypto.randomBytes(6).toString('hex');
+    const cleanName = (username && username.trim() ? username.trim() : 'Player').slice(0, 24);
+    const tag = String(1000 + Math.floor(Math.random() * 9000));
+    const initialRatings = { bullet: 800, blitz: 950, rapid: 1050 };
+    const user = {
+      id: newId,
+      username: cleanName,
+      tag,
+      friendCode: createUniqueFriendCode(),
+      flag: flag || '🇻🇳',
+      avatar: avatar && avatar.emoji && avatar.bg ? avatar : { ...DEFAULT_AVATAR },
+      bio: '',
+      ratings: initialRatings,
+      stats: defaultStatsForRatings(initialRatings),
+      ratingHistory: [],
+      recentMatches: [],
+      winStreak: 0,
+      bestWinStreak: 0,
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      createdAt: new Date().toISOString(),
+    };
+    db.users[newId] = user;
+    scheduleSave();
+    return user;
+  }
+
+  function startMatchBetween(
+    playerAId,
+    playerBId,
+    timeControlId,
+    colorChoice = 'random',
+    existingRoom = null,
+    isRated = true,
+  ) {
+    const tc = TIME_CONTROLS_MAP[timeControlId] || TIME_CONTROLS_MAP['10+0'];
+    let whiteId;
+    let blackId;
+    if (colorChoice === 'w') {
+      whiteId = playerAId;
+      blackId = playerBId;
+    } else if (colorChoice === 'b') {
+      whiteId = playerBId;
+      blackId = playerAId;
+    } else if (Math.random() < 0.5) {
+      whiteId = playerAId;
+      blackId = playerBId;
+    } else {
+      whiteId = playerBId;
+      blackId = playerAId;
+    }
+
+    const roomId = existingRoom ? existingRoom.id : 'room_' + crypto.randomBytes(6).toString('hex');
+    const roomCode = existingRoom ? existingRoom.roomCode : createUniqueRoomCode();
+    const initialClock = tc.initialMs > 0 ? tc.initialMs : null;
+
+    const room = {
+      id: roomId,
+      roomCode,
+      hostId: playerAId,
+      whiteId,
+      blackId,
+      timeControl: tc,
+      colorChoice,
+      isPublic: false,
+      isRated: isRated !== false,
+      status: 'active',
+      chess: new Chess(),
+      moves: [],
+      whiteClockMs: initialClock,
+      blackClockMs: initialClock,
+      lastMoveAt: Date.now(),
+      chat: [],
+      rematchFrom: null,
+      createdAt: Date.now(),
+    };
+
+    rooms.set(roomId, room);
+    const matchData = serializeRoomForMatch(room);
+    sendToUser(whiteId, { type: 'match_started', match: matchData });
+    sendToUser(blackId, { type: 'match_started', match: matchData });
+    broadcastLobbyUpdate();
+    return room;
+  }
+
+  function finishRoom(room, result, reason) {
+    if (room.status !== 'active') return;
+    room.status = 'finished';
+    room.result = result;
+    room.reason = reason;
+
+    const cat = room.timeControl.category === 'unlimited' ? 'rapid' : room.timeControl.category;
+    const whiteUser = db.users[room.whiteId] ? hydrateUserShape(db.users[room.whiteId]) : null;
+    const blackUser = db.users[room.blackId] ? hydrateUserShape(db.users[room.blackId]) : null;
+    const isRatedMatch = room.isRated !== false && room.moves.length >= 2;
+    let whiteDelta = 0;
+    let blackDelta = 0;
+
+    if (whiteUser && blackUser) {
+      const wScore = result === '1-0' ? 1 : result === '1/2-1/2' ? 0.5 : 0;
+      const bScore = 1 - wScore;
+      const wElo = whiteUser.ratings[cat] ?? 1000;
+      const bElo = blackUser.ratings[cat] ?? 1000;
+      const wGames = whiteUser.stats[cat]?.games ?? 0;
+      const bGames = blackUser.stats[cat]?.games ?? 0;
+
+      if (isRatedMatch) {
+        whiteDelta = computeStandardElo(wElo, bElo, wScore, wGames);
+        blackDelta = computeStandardElo(bElo, wElo, bScore, bGames);
+        whiteUser.ratings[cat] = Math.max(100, wElo + whiteDelta);
+        blackUser.ratings[cat] = Math.max(100, bElo + blackDelta);
+      }
+
+      const now = Date.now();
+      const wResLabel = wScore === 1 ? 'win' : wScore === 0.5 ? 'draw' : 'loss';
+      const bResLabel = bScore === 1 ? 'win' : bScore === 0.5 ? 'draw' : 'loss';
+
+      const applyStats = (u, resLabel, newElo, delta, opp, oppPreElo, color) => {
+        const st = u.stats[cat];
+        st.games += 1;
+        if (resLabel === 'win') {
+          st.wins += 1;
+          u.winStreak = (u.winStreak || 0) + 1;
+          u.bestWinStreak = Math.max(u.bestWinStreak || 0, u.winStreak);
+        } else if (resLabel === 'loss') {
+          st.losses += 1;
+          u.winStreak = 0;
+        } else {
+          st.draws += 1;
+        }
+        st.peak = Math.max(st.peak || 1000, newElo);
+
+        if (isRatedMatch) {
+          u.ratingHistory.push({
+            ts: now,
+            category: cat,
+            rating: newElo,
+            delta,
+            opponentName: opp.username,
+            opponentRating: oppPreElo,
+            result: resLabel,
+          });
+          if (u.ratingHistory.length > 60) u.ratingHistory.shift();
+        }
+
+        u.recentMatches.unshift({
+          id: room.id,
+          ts: now,
+          category: room.timeControl.category,
+          timeControlLabel: room.timeControl.label,
+          isRated: isRatedMatch,
+          opponentId: opp.id,
+          opponentName: opp.username,
+          opponentRating: oppPreElo,
+          playerColor: color,
+          result: resLabel,
+          reason,
+          delta,
+          movesCount: room.moves.length,
+        });
+        if (u.recentMatches.length > 40) u.recentMatches.pop();
+      };
+
+      if (room.moves.length >= 2 || reason === 'resignation' || reason === 'timeout') {
+        applyStats(whiteUser, wResLabel, whiteUser.ratings[cat], whiteDelta, blackUser, bElo, 'w');
+        applyStats(blackUser, bResLabel, blackUser.ratings[cat], blackDelta, whiteUser, wElo, 'b');
+      }
+      scheduleSave();
+    }
+
+    const payload = {
+      type: 'game_over',
+      roomId: room.id,
+      result,
+      reason,
+      isRated: isRatedMatch,
+      category: cat,
+      whiteDelta,
+      blackDelta,
+      whiteRating: whiteUser?.ratings[cat] ?? 1000,
+      blackRating: blackUser?.ratings[cat] ?? 1000,
+    };
+    sendToUser(room.whiteId, payload);
+    sendToUser(room.blackId, payload);
+    pushSocialUpdate(room.whiteId);
+    pushSocialUpdate(room.blackId);
+    broadcastLobbyUpdate();
+  }
+
+  function findUserByTarget(target) {
+    if (!target) return null;
+    const clean = String(target).trim();
+    if (db.users[clean]) return db.users[clean];
+    const cleanHandle = clean.startsWith('@') ? clean.slice(1) : clean;
+    const byHandle = findUserByHandle(cleanHandle);
+    if (byHandle) return byHandle;
+    const upper = clean.toUpperCase();
+    for (const u of Object.values(db.users)) {
+      if (u.friendCode === upper) return u;
+    }
+    if (clean.includes('#')) {
+      const [namePart, tagPart] = clean.split('#');
+      for (const u of Object.values(db.users)) {
+        if (u.username.toLowerCase() === namePart.toLowerCase() && u.tag === tagPart) {
+          return u;
+        }
+      }
+    }
+    for (const u of Object.values(db.users)) {
+      if (u.username.toLowerCase() === clean.toLowerCase()) return u;
+    }
+    return null;
+  }
+
+  function performRegister(body) {
+    const b = body || {};
+    const handle = normalizeHandle(b.handle);
+    if (!handle) {
+      return { ok: false, status: 400, code: 'invalid_handle' };
+    }
+    const password = String(b.password || '');
+    if (password.length < 6) {
+      return { ok: false, status: 400, code: 'weak_password' };
+    }
+    if (findUserByHandle(handle)) {
+      return { ok: false, status: 409, code: 'handle_taken' };
+    }
+
+    const displayName = String(b.displayName || b.username || handle).trim().slice(0, 24) || handle;
+    const flag = String(b.flag || '🇻🇳').slice(0, 8);
+    const avatar =
+      b.avatar && b.avatar.emoji && b.avatar.bg
+        ? { emoji: String(b.avatar.emoji).slice(0, 4), bg: String(b.avatar.bg).slice(0, 120) }
+        : { ...DEFAULT_AVATAR };
+
+    let user;
+    const guest = b.guestUserId ? db.users[b.guestUserId] : null;
+    if (guest && !guest.handle && !guest.passwordHash) {
+      user = hydrateUserShape(guest);
+      user.handle = handle;
+      user.passwordHash = hashPassword(password);
+      user.username = displayName;
+      user.flag = flag;
+      user.avatar = avatar;
+    } else {
+      const newId = 'u_' + crypto.randomBytes(6).toString('hex');
+      const initialRatings = { bullet: 1000, blitz: 1000, rapid: 1000 };
+      user = {
+        id: newId,
+        handle,
+        passwordHash: hashPassword(password),
+        username: displayName,
+        tag: String(1000 + Math.floor(Math.random() * 9000)),
+        friendCode: createUniqueFriendCode(),
+        flag,
+        avatar,
+        bio: '',
+        ratings: initialRatings,
+        stats: defaultStatsForRatings(initialRatings),
+        ratingHistory: [],
+        recentMatches: [],
+        winStreak: 0,
+        bestWinStreak: 0,
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        createdAt: new Date().toISOString(),
+      };
+      db.users[newId] = user;
+    }
+
+    scheduleSave();
+    const token = issueSession(user.id);
+    broadcastLobbyUpdate();
+    return { ok: true, token, user: toFullProfile(user) };
+  }
+
+  function performLogin(body) {
+    const b = body || {};
+    const handle = normalizeHandle(b.handle);
+    const password = String(b.password || '');
+    const user = handle ? findUserByHandle(handle) : null;
+    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      return { ok: false, status: 401, code: 'invalid_credentials' };
+    }
+    const token = issueSession(user.id);
+    return { ok: true, token, user: toFullProfile(user) };
+  }
+
+  function resolveCloudflaredBinary() {
+    const unpackedPath = path.join(__dirname, 'bin', 'cloudflared.exe').replace('app.asar', 'app.asar.unpacked');
+    if (fs.existsSync(unpackedPath)) return unpackedPath;
+    const localPath = path.join(__dirname, 'bin', 'cloudflared.exe');
+    if (fs.existsSync(localPath)) return localPath;
+    return 'cloudflared';
+  }
+
+  let tunnelProc = null;
+  let publicUrl = null;
+  let tunnelStatus = 'stopped'; // 'stopped' | 'starting' | 'active' | 'error'
+  let tunnelError = null;
+  let tunnelWaiters = [];
+
+  function getTunnelInfo() {
+    return {
+      publicUrl,
+      publicWsUrl: publicUrl ? `${publicUrl.replace(/^https:/, 'wss:')}/ws` : null,
+      tunnelStatus,
+      tunnelError,
+    };
+  }
+
+  function flushTunnelWaiters() {
+    const info = getTunnelInfo();
+    const list = tunnelWaiters;
+    tunnelWaiters = [];
+    for (const resolve of list) resolve(info);
+  }
+
+  function stopPublicTunnel() {
+    if (tunnelProc) {
+      try {
+        tunnelProc.kill();
+      } catch {
+        // ignore
+      }
+      tunnelProc = null;
+    }
+    publicUrl = null;
+    tunnelStatus = 'stopped';
+    tunnelError = null;
+    flushTunnelWaiters();
+    return getTunnelInfo();
+  }
+
+  function startPublicTunnel() {
+    if (tunnelStatus === 'active' && publicUrl) {
+      return Promise.resolve(getTunnelInfo());
+    }
+    if (tunnelStatus === 'starting' && tunnelProc) {
+      return new Promise((resolve) => {
+        tunnelWaiters.push(resolve);
+        setTimeout(() => resolve(getTunnelInfo()), 12_000);
+      });
+    }
+
+    const bin = resolveCloudflaredBinary();
+    tunnelStatus = 'starting';
+    tunnelError = null;
+    publicUrl = null;
+
+    return new Promise((resolve) => {
+      tunnelWaiters.push(resolve);
+      const timeout = setTimeout(() => {
+        resolve(getTunnelInfo());
+      }, 12_000);
+
+      try {
+        const proc = spawn(
+          bin,
+          ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate', '--protocol', 'http2'],
+          { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+        );
+        tunnelProc = proc;
+
+        const handleOutput = (chunk) => {
+          const txt = String(chunk);
+          const match = txt.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+          if (match && !publicUrl) {
+            publicUrl = match[0];
+            tunnelStatus = 'active';
+            tunnelError = null;
+            clearTimeout(timeout);
+            flushTunnelWaiters();
+          }
+        };
+
+        proc.stdout?.on('data', handleOutput);
+        proc.stderr?.on('data', handleOutput);
+        proc.on('error', (err) => {
+          tunnelProc = null;
+          publicUrl = null;
+          tunnelStatus = 'error';
+          tunnelError = err?.message || 'tunnel_spawn_failed';
+          clearTimeout(timeout);
+          flushTunnelWaiters();
+        });
+        proc.on('exit', (code) => {
+          if (tunnelProc === proc) {
+            tunnelProc = null;
+            const wasStarting = tunnelStatus === 'starting';
+            publicUrl = null;
+            tunnelStatus = wasStarting ? 'error' : 'stopped';
+            if (wasStarting && !tunnelError) {
+              tunnelError = `cloudflared exited with code ${code}`;
+            }
+            clearTimeout(timeout);
+            flushTunnelWaiters();
+          }
+        });
+      } catch (err) {
+        tunnelProc = null;
+        publicUrl = null;
+        tunnelStatus = 'error';
+        tunnelError = err?.message || 'tunnel_spawn_failed';
+        clearTimeout(timeout);
+        flushTunnelWaiters();
+      }
+    });
+  }
+
+  // Authoritative clock ticker for timed active rooms
+  const clockInterval = setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      if (room.status !== 'active') continue;
+      if (room.whiteClockMs === null || room.blackClockMs === null) continue;
+      if (room.moves.length === 0) {
+        room.lastMoveAt = now;
+        continue;
+      }
+      const elapsed = now - room.lastMoveAt;
+      const turn = room.chess.turn();
+      if (turn === 'w' && room.whiteClockMs - elapsed <= 0) {
+        room.whiteClockMs = 0;
+        finishRoom(room, '0-1', 'timeout');
+      } else if (turn === 'b' && room.blackClockMs - elapsed <= 0) {
+        room.blackClockMs = 0;
+        finishRoom(room, '1-0', 'timeout');
+      }
+    }
+  }, 500);
+
+  const server = http.createServer(async (req, res) => {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Private-Network': 'true',
+      });
+      res.end();
+      return;
+    }
+
+    const parsedUrl = new URL(req.url || '/', `http://localhost:${port}`);
+    const urlPath = parsedUrl.pathname;
+
+    if (urlPath === '/api/health') {
+      sendJson(res, 200, {
+        ok: true,
+        serverTime: Date.now(),
+        onlineUsers: getOnlinePlayersList().length,
+        activeGames: Array.from(rooms.values()).filter((r) => r.status === 'active').length,
+        lanIps: getLanIps(),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/server-info') {
+      const lanIps = getLanIps();
+      sendJson(res, 200, {
+        ok: true,
+        port,
+        lanIps,
+        primaryLanIp: lanIps[0] || null,
+        wsUrls: lanIps.map((ip) => `ws://${ip}:${port}/ws`),
+        webUrls: lanIps.map((ip) => `http://${ip}:${port}`),
+        ...getTunnelInfo(),
+        onlineUsers: getOnlinePlayersList().length,
+        openRooms: getOpenRoomsList().length,
+      });
+      return;
+    }
+
+    if (urlPath === '/api/tunnel/start' && req.method === 'POST') {
+      const info = await startPublicTunnel();
+      sendJson(res, 200, { ok: true, ...info });
+      return;
+    }
+
+    if (urlPath === '/api/tunnel/stop' && req.method === 'POST') {
+      const info = stopPublicTunnel();
+      sendJson(res, 200, { ok: true, ...info });
+      return;
+    }
+
+    if (urlPath === '/api/auth/register' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const result = performRegister(body);
+        if (!result.ok) {
+          sendJson(res, result.status || 400, { ok: false, code: result.code });
+          return;
+        }
+        sendJson(res, 200, { ok: true, token: result.token, user: result.user });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/auth/login' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const result = performLogin(body);
+        if (!result.ok) {
+          sendJson(res, result.status || 401, { ok: false, code: result.code });
+          return;
+        }
+        sendJson(res, 200, { ok: true, token: result.token, user: result.user });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/auth/logout' && req.method === 'POST') {
+      const auth = getAuthFromReq(req);
+      if (auth) {
+        delete db.sessions[auth.token];
+        scheduleSave();
+      }
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (urlPath === '/api/auth/me' && req.method === 'GET') {
+      const auth = getAuthFromReq(req);
+      if (!auth) {
+        sendJson(res, 401, { ok: false, code: 'unauthorized' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, user: toFullProfile(auth.user) });
+      return;
+    }
+
+    if (urlPath === '/api/profile/update' && req.method === 'POST') {
+      const auth = getAuthFromReq(req);
+      if (!auth) {
+        sendJson(res, 401, { ok: false, code: 'unauthorized' });
+        return;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const user = hydrateUserShape(auth.user);
+        if (body.username && String(body.username).trim()) {
+          user.username = String(body.username).trim().slice(0, 24);
+        }
+        if (body.flag) user.flag = String(body.flag).slice(0, 8);
+        if (typeof body.bio === 'string') user.bio = body.bio.trim().slice(0, 160);
+        if (body.avatar && body.avatar.emoji && body.avatar.bg) {
+          user.avatar = {
+            emoji: String(body.avatar.emoji).slice(0, 4),
+            bg: String(body.avatar.bg).slice(0, 120),
+          };
+        }
+        scheduleSave();
+        pushSocialUpdate(user.id);
+        for (const fid of user.friends || []) pushSocialUpdate(fid);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true, user: toFullProfile(user) });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath.startsWith('/api/profile/') && req.method === 'GET') {
+      const targetId = decodeURIComponent(urlPath.slice('/api/profile/'.length));
+      const target = db.users[targetId];
+      if (!target) {
+        sendJson(res, 404, { ok: false, code: 'user_not_found' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, profile: toFullProfile(target) });
+      return;
+    }
+
+    if (urlPath === '/api/leaderboard' && req.method === 'GET') {
+      const catParam = parsedUrl.searchParams.get('category') || 'rapid';
+      const cat = catParam === 'bullet' || catParam === 'blitz' ? catParam : 'rapid';
+      const entries = Object.values(db.users)
+        .map((u) => hydrateUserShape(u))
+        .filter(
+          (u) =>
+            Boolean(u.handle && u.passwordHash) ||
+            (u.stats?.[cat]?.games || 0) > 0 ||
+            getUserStatus(u.id) !== 'offline',
+        )
+        .sort((a, b) => {
+          const rDiff = (b.ratings?.[cat] ?? 1000) - (a.ratings?.[cat] ?? 1000);
+          if (rDiff !== 0) return rDiff;
+          return (b.stats?.[cat]?.games || 0) - (a.stats?.[cat]?.games || 0);
+        })
+        .slice(0, 50)
+        .map((u, idx) => {
+          const st = u.stats?.[cat] || { games: 0, wins: 0, losses: 0, draws: 0, peak: u.ratings?.[cat] ?? 1000 };
+          return {
+            rank: idx + 1,
+            user: toUserSummary(u),
+            rating: u.ratings?.[cat] ?? 1000,
+            games: st.games,
+            wins: st.wins,
+            losses: st.losses,
+            draws: st.draws,
+            peak: st.peak,
+          };
+        });
+      sendJson(res, 200, { ok: true, category: cat, entries });
+      return;
+    }
+
+    // Serve static build from dist/ when available (Electron & LAN share)
+    if (fs.existsSync(DIST_DIR)) {
+      let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      let filePath = path.join(DIST_DIR, rel);
+      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(DIST_DIR, 'index.html');
+      }
+      if (fs.existsSync(filePath)) {
+        const ext = path.extname(filePath).toLowerCase();
+        res.writeHead(200, {
+          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Access-Control-Allow-Origin': '*',
+        });
+        fs.createReadStream(filePath).pipe(res);
+        return;
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Donan Chess Multiplayer Server running');
+  });
+
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  const pingInterval = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.isAlive === false) {
+        try {
+          client.terminate();
+        } catch {
+          // ignore
+        }
+        continue;
+      }
+      client.isAlive = false;
+      try {
+        client.ping();
+      } catch {
+        // ignore
+      }
+    }
+  }, 20_000);
+
+  wss.on('connection', (ws) => {
+    let authedUserId = null;
+    ws.isAlive = true;
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+
+    ws.on('message', (rawData) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(rawData));
+      } catch {
+        return;
+      }
+
+      const type = msg?.type;
+
+      if (type === 'ping') {
+        sendToSocket(ws, { type: 'pong', ts: msg.ts, serverTime: Date.now() });
+        return;
+      }
+
+      if (type === 'auth') {
+        const user = ensureUser(msg);
+        if (authedUserId && authedUserId !== user.id) {
+          connections.get(authedUserId)?.delete(ws);
+        }
+        authedUserId = user.id;
+        if (!connections.has(user.id)) connections.set(user.id, new Set());
+        connections.get(user.id).add(ws);
+
+        // Check if user is in an active match to restore seamlessly
+        let activeMatch = null;
+        for (const r of rooms.values()) {
+          if (r.status === 'active' && (r.whiteId === user.id || r.blackId === user.id)) {
+            activeMatch = serializeRoomForMatch(r);
+            const oppId = r.whiteId === user.id ? r.blackId : r.whiteId;
+            sendToUser(oppId, {
+              type: 'opponent_presence',
+              roomId: r.id,
+              userId: user.id,
+              online: true,
+            });
+            break;
+          }
+        }
+
+        const snap = getSocialSnapshot(user.id);
+        sendToSocket(ws, {
+          type: 'auth_ok',
+          ...snap,
+          activeMatch,
+        });
+
+        for (const fid of user.friends || []) {
+          pushSocialUpdate(fid);
+        }
+        broadcastLobbyUpdate();
+        return;
+      }
+
+      if (type === 'rpc_register') {
+        const result = performRegister(msg.payload);
+        sendToSocket(ws, {
+          type: 'rpc_result',
+          reqId: msg.reqId,
+          ok: result.ok,
+          token: result.token,
+          user: result.user,
+          code: result.code,
+        });
+        return;
+      }
+
+      if (type === 'rpc_login') {
+        const result = performLogin(msg.payload);
+        sendToSocket(ws, {
+          type: 'rpc_result',
+          reqId: msg.reqId,
+          ok: result.ok,
+          token: result.token,
+          user: result.user,
+          code: result.code,
+        });
+        return;
+      }
+
+      if (!authedUserId || !db.users[authedUserId]) {
+        sendToSocket(ws, { type: 'error', message: 'Not authenticated' });
+        return;
+      }
+
+      const me = db.users[authedUserId];
+
+      if (type === 'update_profile') {
+        if (msg.username && String(msg.username).trim()) {
+          me.username = String(msg.username).trim().slice(0, 24);
+        }
+        if (msg.flag) {
+          me.flag = String(msg.flag).slice(0, 8);
+        }
+        if (typeof msg.bio === 'string') {
+          me.bio = msg.bio.trim().slice(0, 160);
+        }
+        if (msg.avatar && msg.avatar.emoji && msg.avatar.bg) {
+          me.avatar = {
+            emoji: String(msg.avatar.emoji).slice(0, 4),
+            bg: String(msg.avatar.bg).slice(0, 120),
+          };
+        }
+        scheduleSave();
+        pushSocialUpdate(me.id);
+        for (const fid of me.friends || []) {
+          pushSocialUpdate(fid);
+        }
+        broadcastLobbyUpdate();
+        return;
+      }
+
+      if (type === 'search_users') {
+        const q = String(msg.query || '').trim().toLowerCase();
+        const matches = Object.values(db.users)
+          .filter((u) => {
+            if (u.id === me.id) return false;
+            if (!q) return getUserStatus(u.id) !== 'offline';
+            return (
+              u.friendCode.toLowerCase().includes(q) ||
+              u.username.toLowerCase().includes(q) ||
+              (u.handle && u.handle.toLowerCase().includes(q)) ||
+              `${u.username}#${u.tag}`.toLowerCase().includes(q)
+            );
+          })
+          .slice(0, 12)
+          .map(toUserSummary);
+        sendToSocket(ws, { type: 'search_results', results: matches });
+        return;
+      }
+
+      if (type === 'friend_request_send') {
+        const target = findUserByTarget(msg.target);
+        if (!target) {
+          sendToSocket(ws, { type: 'toast_error', code: 'user_not_found' });
+          return;
+        }
+        if (target.id === me.id) {
+          sendToSocket(ws, { type: 'toast_error', code: 'cannot_add_self' });
+          return;
+        }
+        if ((me.friends || []).includes(target.id)) {
+          sendToSocket(ws, { type: 'toast_error', code: 'already_friends' });
+          return;
+        }
+
+        // If target already requested me, auto-accept!
+        const reciprocalIdx = (me.incomingRequests || []).findIndex((r) => r.fromId === target.id);
+        if (reciprocalIdx !== -1) {
+          me.incomingRequests.splice(reciprocalIdx, 1);
+          target.outgoingRequests = (target.outgoingRequests || []).filter((r) => r.toId !== me.id);
+          me.friends.push(target.id);
+          target.friends.push(me.id);
+          scheduleSave();
+          pushSocialUpdate(me.id);
+          pushSocialUpdate(target.id);
+          sendToUser(me.id, { type: 'friend_accepted', friend: toUserSummary(target) });
+          sendToUser(target.id, { type: 'friend_accepted', friend: toUserSummary(me) });
+          return;
+        }
+
+        const alreadyOut = (me.outgoingRequests || []).some((r) => r.toId === target.id);
+        if (!alreadyOut) {
+          const now = Date.now();
+          me.outgoingRequests.push({ toId: target.id, createdAt: now });
+          target.incomingRequests.push({ fromId: me.id, createdAt: now });
+          scheduleSave();
+        }
+        pushSocialUpdate(me.id);
+        pushSocialUpdate(target.id);
+        sendToUser(target.id, {
+          type: 'friend_request_received',
+          from: toUserSummary(me),
+        });
+        sendToSocket(ws, { type: 'friend_request_sent', to: toUserSummary(target) });
+        return;
+      }
+
+      if (type === 'friend_request_respond') {
+        const fromId = msg.fromId;
+        const accept = Boolean(msg.accept);
+        const sender = db.users[fromId];
+
+        me.incomingRequests = (me.incomingRequests || []).filter((r) => r.fromId !== fromId);
+        if (sender) {
+          sender.outgoingRequests = (sender.outgoingRequests || []).filter((r) => r.toId !== me.id);
+          if (accept && !me.friends.includes(sender.id)) {
+            me.friends.push(sender.id);
+            if (!sender.friends.includes(me.id)) sender.friends.push(me.id);
+            sendToUser(sender.id, { type: 'friend_accepted', friend: toUserSummary(me) });
+            sendToUser(me.id, { type: 'friend_accepted', friend: toUserSummary(sender) });
+          }
+        }
+        scheduleSave();
+        pushSocialUpdate(me.id);
+        if (sender) pushSocialUpdate(sender.id);
+        return;
+      }
+
+      if (type === 'friend_remove') {
+        const fid = msg.friendId;
+        const other = db.users[fid];
+        me.friends = (me.friends || []).filter((id) => id !== fid);
+        if (other) {
+          other.friends = (other.friends || []).filter((id) => id !== me.id);
+        }
+        scheduleSave();
+        pushSocialUpdate(me.id);
+        if (other) pushSocialUpdate(other.id);
+        return;
+      }
+
+      if (type === 'challenge_send') {
+        const { toUserId, timeControlId = '10+0', colorChoice = 'random', isRated = true } = msg;
+        if (!toUserId || toUserId === me.id) return;
+        const target = db.users[toUserId];
+        if (!target || getUserStatus(target.id) === 'offline') {
+          sendToSocket(ws, { type: 'toast_error', code: 'player_offline' });
+          return;
+        }
+        const tc = TIME_CONTROLS_MAP[timeControlId] || TIME_CONTROLS_MAP['10+0'];
+        const chId = 'ch_' + crypto.randomBytes(5).toString('hex');
+        const ch = {
+          id: chId,
+          fromUserId: me.id,
+          toUserId: target.id,
+          timeControlId: tc.id,
+          timeControlLabel: tc.label,
+          colorChoice,
+          isRated: isRated !== false,
+          createdAt: Date.now(),
+        };
+        challenges.set(chId, ch);
+
+        sendToUser(target.id, {
+          type: 'challenge_received',
+          challenge: {
+            id: ch.id,
+            from: toUserSummary(me),
+            timeControlId: ch.timeControlId,
+            timeControlLabel: ch.timeControlLabel,
+            colorChoice: ch.colorChoice,
+            isRated: ch.isRated,
+            createdAt: ch.createdAt,
+          },
+        });
+        sendToSocket(ws, {
+          type: 'challenge_sent',
+          challengeId: ch.id,
+          to: toUserSummary(target),
+        });
+        return;
+      }
+
+      if (type === 'challenge_respond') {
+        const ch = challenges.get(msg.challengeId);
+        if (!ch || ch.toUserId !== me.id) return;
+        challenges.delete(ch.id);
+
+        if (msg.accept) {
+          startMatchBetween(ch.fromUserId, ch.toUserId, ch.timeControlId, ch.colorChoice, null, ch.isRated !== false);
+        } else {
+          sendToUser(ch.fromUserId, {
+            type: 'challenge_declined',
+            by: toUserSummary(me),
+          });
+        }
+        return;
+      }
+
+      if (type === 'room_create') {
+        const tc = TIME_CONTROLS_MAP[msg.timeControlId] || TIME_CONTROLS_MAP['10+0'];
+        const colorChoice = msg.colorChoice || 'random';
+        const isPublic = msg.isPublic !== false;
+        const isRated = msg.isRated !== false;
+
+        // Cancel previous waiting room by same host
+        for (const [rid, r] of rooms.entries()) {
+          if (r.status === 'waiting' && r.hostId === me.id) {
+            rooms.delete(rid);
+          }
+        }
+
+        const roomId = 'room_' + crypto.randomBytes(6).toString('hex');
+        const roomCode = createUniqueRoomCode();
+        const room = {
+          id: roomId,
+          roomCode,
+          hostId: me.id,
+          timeControl: tc,
+          colorChoice,
+          isPublic,
+          isRated,
+          status: 'waiting',
+          createdAt: Date.now(),
+        };
+        rooms.set(roomId, room);
+        sendToSocket(ws, {
+          type: 'room_created',
+          room: {
+            roomId,
+            roomCode,
+            timeControlId: tc.id,
+            timeControlLabel: tc.label,
+            colorChoice,
+            isPublic,
+            isRated,
+          },
+        });
+        broadcastLobbyUpdate();
+        return;
+      }
+
+      if (type === 'room_cancel') {
+        for (const [rid, r] of rooms.entries()) {
+          if (r.status === 'waiting' && r.hostId === me.id && (!msg.roomCode || r.roomCode === msg.roomCode)) {
+            rooms.delete(rid);
+          }
+        }
+        sendToSocket(ws, { type: 'room_cancelled' });
+        broadcastLobbyUpdate();
+        return;
+      }
+
+      if (type === 'room_join') {
+        const code = String(msg.roomCode || '').trim().toUpperCase();
+        let targetRoom = null;
+        for (const r of rooms.values()) {
+          if (r.status === 'waiting' && r.roomCode === code) {
+            targetRoom = r;
+            break;
+          }
+        }
+        if (!targetRoom) {
+          sendToSocket(ws, { type: 'toast_error', code: 'room_not_found' });
+          return;
+        }
+        if (targetRoom.hostId === me.id) {
+          sendToSocket(ws, { type: 'toast_error', code: 'cannot_join_own_room' });
+          return;
+        }
+        startMatchBetween(
+          targetRoom.hostId,
+          me.id,
+          targetRoom.timeControl.id,
+          targetRoom.colorChoice,
+          targetRoom,
+          targetRoom.isRated !== false,
+        );
+        return;
+      }
+
+      if (type === 'queue_join') {
+        const tcId = TIME_CONTROLS_MAP[msg.timeControlId] ? msg.timeControlId : '10+0';
+        // Remove self from any existing queue entry
+        for (const [k, v] of matchQueue.entries()) {
+          if (v.userId === me.id) matchQueue.delete(k);
+        }
+
+        const waiting = matchQueue.get(tcId);
+        if (waiting && waiting.userId !== me.id && getUserStatus(waiting.userId) !== 'offline') {
+          matchQueue.delete(tcId);
+          startMatchBetween(waiting.userId, me.id, tcId, 'random');
+        } else {
+          matchQueue.set(tcId, { userId: me.id, joinedAt: Date.now() });
+          sendToSocket(ws, { type: 'queue_waiting', timeControlId: tcId });
+        }
+        return;
+      }
+
+      if (type === 'queue_leave') {
+        for (const [k, v] of matchQueue.entries()) {
+          if (v.userId === me.id) matchQueue.delete(k);
+        }
+        sendToSocket(ws, { type: 'queue_left' });
+        return;
+      }
+
+      if (type === 'game_move') {
+        const room = rooms.get(msg.roomId);
+        if (!room || room.status !== 'active') return;
+        const turn = room.chess.turn();
+        const expectedUserId = turn === 'w' ? room.whiteId : room.blackId;
+        if (me.id !== expectedUserId) return;
+
+        let moveRes;
+        try {
+          moveRes = room.chess.move({
+            from: msg.from,
+            to: msg.to,
+            promotion: msg.promotion,
+          });
+        } catch {
+          return;
+        }
+        if (!moveRes) return;
+
+        const now = Date.now();
+        const ply = room.moves.length + 1;
+        if (room.whiteClockMs !== null && room.blackClockMs !== null) {
+          if (ply > 1) {
+            const elapsed = Math.max(0, now - room.lastMoveAt);
+            if (turn === 'w') {
+              room.whiteClockMs = Math.max(0, room.whiteClockMs - elapsed) + room.timeControl.incrementMs;
+            } else {
+              room.blackClockMs = Math.max(0, room.blackClockMs - elapsed) + room.timeControl.incrementMs;
+            }
+          }
+        }
+        room.lastMoveAt = now;
+
+        const record = {
+          ply,
+          san: moveRes.san,
+          from: moveRes.from,
+          to: moveRes.to,
+          color: moveRes.color,
+          piece: moveRes.piece,
+          captured: moveRes.captured,
+          promotion: moveRes.promotion,
+          flags: moveRes.flags,
+          fen: room.chess.fen(),
+        };
+        room.moves.push(record);
+
+        const movePayload = {
+          type: 'game_move_applied',
+          roomId: room.id,
+          move: record,
+          fen: record.fen,
+          turn: room.chess.turn(),
+          whiteClockMs: room.whiteClockMs,
+          blackClockMs: room.blackClockMs,
+          inCheck: room.chess.inCheck(),
+        };
+        sendToUser(room.whiteId, movePayload);
+        sendToUser(room.blackId, movePayload);
+
+        if (room.chess.isGameOver()) {
+          if (room.chess.isCheckmate()) {
+            finishRoom(room, moveRes.color === 'w' ? '1-0' : '0-1', 'checkmate');
+          } else if (room.chess.isStalemate()) {
+            finishRoom(room, '1/2-1/2', 'stalemate');
+          } else if (room.chess.isThreefoldRepetition()) {
+            finishRoom(room, '1/2-1/2', 'repetition');
+          } else if (room.chess.isInsufficientMaterial()) {
+            finishRoom(room, '1/2-1/2', 'insufficient');
+          } else {
+            finishRoom(room, '1/2-1/2', 'fifty_moves');
+          }
+        }
+        return;
+      }
+
+      if (type === 'game_resign') {
+        const room = rooms.get(msg.roomId);
+        if (!room || room.status !== 'active') return;
+        if (me.id !== room.whiteId && me.id !== room.blackId) return;
+        const result = me.id === room.whiteId ? '0-1' : '1-0';
+        finishRoom(room, result, 'resignation');
+        return;
+      }
+
+      if (type === 'game_offer_draw') {
+        const room = rooms.get(msg.roomId);
+        if (!room || room.status !== 'active') return;
+        if (me.id !== room.whiteId && me.id !== room.blackId) return;
+        const oppId = me.id === room.whiteId ? room.blackId : room.whiteId;
+        room.drawOfferedBy = me.id;
+        sendToUser(oppId, { type: 'draw_offered', roomId: room.id, fromId: me.id });
+        return;
+      }
+
+      if (type === 'game_respond_draw') {
+        const room = rooms.get(msg.roomId);
+        if (!room || room.status !== 'active') return;
+        if (!room.drawOfferedBy || room.drawOfferedBy === me.id) return;
+        const offererId = room.drawOfferedBy;
+        room.drawOfferedBy = null;
+        if (msg.accept) {
+          finishRoom(room, '1/2-1/2', 'agreement');
+        } else {
+          sendToUser(offererId, { type: 'draw_declined', roomId: room.id });
+        }
+        return;
+      }
+
+      if (type === 'game_chat') {
+        const room = rooms.get(msg.roomId);
+        if (!room) return;
+        if (me.id !== room.whiteId && me.id !== room.blackId) return;
+        const text = String(msg.text || '').trim().slice(0, 300);
+        if (!text) return;
+        const chatMsg = {
+          id: 'c_' + crypto.randomBytes(4).toString('hex'),
+          senderId: me.id,
+          senderName: me.username,
+          text,
+          timestamp: Date.now(),
+        };
+        room.chat.push(chatMsg);
+        if (room.chat.length > 100) room.chat.shift();
+        sendToUser(room.whiteId, { type: 'game_chat_message', roomId: room.id, message: chatMsg });
+        sendToUser(room.blackId, { type: 'game_chat_message', roomId: room.id, message: chatMsg });
+        return;
+      }
+
+      if (type === 'game_rematch_request') {
+        const room = rooms.get(msg.roomId);
+        if (!room || room.status !== 'finished') return;
+        if (me.id !== room.whiteId && me.id !== room.blackId) return;
+        const oppId = me.id === room.whiteId ? room.blackId : room.whiteId;
+        room.rematchFrom = me.id;
+        sendToUser(oppId, {
+          type: 'rematch_requested',
+          roomId: room.id,
+          from: toUserSummary(me),
+        });
+        return;
+      }
+
+      if (type === 'game_rematch_respond') {
+        const room = rooms.get(msg.roomId);
+        if (!room || !room.rematchFrom || room.rematchFrom === me.id) return;
+        const requesterId = room.rematchFrom;
+        room.rematchFrom = null;
+        if (msg.accept) {
+          // Swap colors from previous game
+          const nextWhiteId = room.blackId;
+          const nextBlackId = room.whiteId;
+          startMatchBetween(nextWhiteId, nextBlackId, room.timeControl.id, 'w', null, room.isRated !== false);
+        } else {
+          sendToUser(requesterId, { type: 'rematch_declined', roomId: room.id });
+        }
+      }
+    });
+
+    ws.on('close', () => {
+      if (authedUserId) {
+        const set = connections.get(authedUserId);
+        if (set) {
+          set.delete(ws);
+          if (set.size === 0) {
+            connections.delete(authedUserId);
+            for (const [k, v] of matchQueue.entries()) {
+              if (v.userId === authedUserId) matchQueue.delete(k);
+            }
+            for (const [rid, r] of rooms.entries()) {
+              if (r.status === 'waiting' && r.hostId === authedUserId) {
+                rooms.delete(rid);
+              }
+              if (r.status === 'active' && (r.whiteId === authedUserId || r.blackId === authedUserId)) {
+                const oppId = r.whiteId === authedUserId ? r.blackId : r.whiteId;
+                sendToUser(oppId, {
+                  type: 'opponent_presence',
+                  roomId: r.id,
+                  userId: authedUserId,
+                  online: false,
+                });
+              }
+            }
+            const u = db.users[authedUserId];
+            if (u) {
+              for (const fid of u.friends || []) pushSocialUpdate(fid);
+            }
+            broadcastLobbyUpdate();
+          }
+        }
+      }
+    });
+  });
+
+  server.on('close', () => {
+    clearInterval(clockInterval);
+    clearInterval(pingInterval);
+    stopPublicTunnel();
+  });
+
+  process.once('exit', () => {
+    stopPublicTunnel();
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once('error', (err) => reject(err));
+    server.listen(port, '0.0.0.0', () => {
+      if (process.env.DONAN_DISABLE_TUNNEL !== '1') {
+        void startPublicTunnel();
+      }
+      resolve({ server, wss, port });
+    });
+  });
+}
+
+const isDirectRun =
+  process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isDirectRun) {
+  const port = Number(process.env.PORT || 3001);
+  startServer(port)
+    .then(() => {
+      console.log(`Donan Chess Multiplayer Server listening on http://0.0.0.0:${port}`);
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+}
