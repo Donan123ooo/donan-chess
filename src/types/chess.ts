@@ -1,7 +1,7 @@
 export type PieceColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
-export type GameMode = 'play' | 'online' | 'profile' | 'bots' | 'puzzles' | 'analysis' | 'history';
+export type GameMode = 'play' | 'online' | 'profile' | 'bots' | 'puzzles' | 'analysis' | 'history' | 'admin';
 export type PlaySubMode = 'quick' | 'bot' | 'local';
 export type BotChallengeMode = 'challenge' | 'friendly';
 export type ColorChoice = 'w' | 'b' | 'random';
@@ -359,6 +359,8 @@ export interface OnlineUserSummary {
   handle?: string;
   isRegistered?: boolean;
   isAdmin?: boolean;
+  banned?: boolean;
+  banReason?: string;
   username: string;
   tag: string;
   friendCode: string;
@@ -462,4 +464,48 @@ export interface OnlineMatchState {
   result: GameResultStatus | null;
   reason: TerminationReason | null;
   chat: OnlineChatMessage[];
+}
+
+export interface AdminServerSettings {
+  maintenanceMode: boolean;
+  allowRegistration: boolean;
+  announcement: string;
+}
+
+export interface AdminOverviewStats {
+  totalUsers: number;
+  onlineUsers: number;
+  activeMatches: number;
+  waitingRooms: number;
+  queueCount: number;
+  bannedUsers: number;
+  uptimeSec: number;
+  memoryMb: number;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  ts: number;
+  actor: string;
+  action: string;
+  detail: string;
+}
+
+export interface AdminUserRecord extends OnlineUserSummary {
+  friendsCount: number;
+  totalGames: number;
+}
+
+export interface AdminRoomRecord {
+  roomId: string;
+  roomCode: string;
+  status: 'waiting' | 'active' | 'finished';
+  isPublic: boolean;
+  isRated: boolean;
+  timeControlLabel: string;
+  movesCount: number;
+  host: OnlineUserSummary | null;
+  white: OnlineUserSummary | null;
+  black: OnlineUserSummary | null;
+  createdAt: number;
 }

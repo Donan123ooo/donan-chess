@@ -56,6 +56,7 @@ interface ProfilePanelProps {
   onOpenAuth: (tab: 'login' | 'register') => void;
   onLogout: () => Promise<void>;
   onAdminResetAccounts?: () => Promise<void>;
+  onOpenAdmin?: () => void;
   onSaveProfileEdit: (payload: {
     username: string;
     flag: string;
@@ -177,6 +178,7 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
   onOpenAuth,
   onLogout,
   onAdminResetAccounts,
+  onOpenAdmin,
   onSaveProfileEdit,
   onInspectPlayer,
   onCloseInspected,
@@ -398,6 +400,17 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
 
                   {activeUser?.isRegistered ? (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {activeUser.isAdmin && onOpenAdmin && (
+                        <button
+                          type="button"
+                          className="btn-chess-primary"
+                          style={{ height: 30, padding: '0 11px', fontSize: 11.5 }}
+                          onClick={onOpenAdmin}
+                        >
+                          <Crown size={12} />
+                          <span>{t(lang, 'openAdminTool')}</span>
+                        </button>
+                      )}
                       {activeUser.isAdmin && onAdminResetAccounts && (
                         <button
                           type="button"

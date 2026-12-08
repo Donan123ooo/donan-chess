@@ -10,6 +10,7 @@ import {
   PanelLeftOpen,
   Puzzle,
   Settings,
+  Shield,
   Swords,
   Trophy,
   Users,
@@ -69,6 +70,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'analysis', labelKey: 'navAnalysis', icon: <Microscope size={20} />, color: '#5c8bb0' },
     { id: 'bots', labelKey: 'navBots', icon: <Bot size={20} />, color: '#a3d160' },
     { id: 'history', labelKey: 'navHistory', icon: <History size={20} />, color: 'var(--text-secondary)' },
+    ...(onlineUser?.isAdmin
+      ? [{ id: 'admin' as GameMode, labelKey: 'navAdmin', icon: <Shield size={20} />, color: '#f6c436' }]
+      : []),
   ];
 
   const handleResizerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

@@ -1,4 +1,9 @@
 import type {
+  AdminAuditLog,
+  AdminOverviewStats,
+  AdminRoomRecord,
+  AdminServerSettings,
+  AdminUserRecord,
   ColorChoice,
   FullOnlineProfile,
   IncomingChallenge,
@@ -47,6 +52,7 @@ export type ServerEvent =
       onlinePlayers: OnlineUserSummary[];
       openRooms: OpenRoomSummary[];
       activeMatch: OnlineMatchState | null;
+      announcement?: string;
     }
   | {
       type: 'social_update';
@@ -104,6 +110,7 @@ export type ServerEvent =
   | { type: 'opponent_presence'; roomId: string; userId: string; online: boolean }
   | { type: 'pong'; ts?: number; serverTime?: number }
   | { type: 'rpc_result'; reqId: string; ok: boolean; token?: string; user?: FullOnlineProfile; code?: string }
+  | { type: 'server_announcement'; message: string; pinned?: boolean; silent?: boolean; ts?: number; from?: string }
   | { type: 'toast_error'; code: string };
 
 export function isNativeCapacitorApp(): boolean {
@@ -841,6 +848,107 @@ class OnlineClient {
     return this.apiRequest<{ ok: boolean; remainingUsers?: number }>('/api/admin/reset-accounts', {
       method: 'POST',
     });
+  }
+
+  public async adminFetchOverview(): Promise<{
+    ok: boolean;
+    stats: AdminOverviewStats;
+    settings: AdminServerSettings;
+    auditLogs: AdminAuditLog[];
+  }> {
+    return this.apiRequest('/api/admin/overview');
+  }
+
+  public async adminFetchUsers(): Promise<AdminUserRecord[]> {
+    const res = await this.apiRequest<{ ok: true; users: AdminUserRecord[] }>('/api/admin/users');
+    return res.users || [];
+  }
+
+  public async adminCreateUser(payload: {
+    handle: string;
+    displayName: string;
+    password: string;
+    rapidElo: number;
+    isAdmin: boolean;
+  }): Promise<OnlineUserSummary> {
+    const res = await this.apiRequest<{ ok: true; user: OnlineUserSummary }>('/api/admin/users/create', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.user;
+  }
+
+  public async adminUpdateUserElo(
+    userId: string,
+    ratings: { bullet: number; blitz: number; rapid: number },
+  ): Promise<OnlineUserSummary> {
+    const res = await this.apiRequest<{ ok: true; user: OnlineUserSummary }>('/api/admin/users/update-elo', {
+      method: 'POST',
+      body: JSON.stringify({ userId, ...ratings }),
+    });
+    return res.user;
+  }
+
+  public async adminBanUser(userId: string, banned: boolean, reason = ''): Promise<OnlineUserSummary> {
+    const res = await this.apiRequest<{ ok: true; user: OnlineUserSummary }>('/api/admin/users/ban', {
+      method: 'POST',
+      body: JSON.stringify({ userId, banned, reason }),
+    });
+    return res.user;
+  }
+
+  public async adminResetPassword(userId: string, newPassword: string): Promise<void> {
+    await this.apiRequest('/api/admin/users/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ userId, newPassword }),
+    });
+  }
+
+  public async adminToggleAdmin(userId: string, isAdmin: boolean): Promise<OnlineUserSummary> {
+    const res = await this.apiRequest<{ ok: true; user: OnlineUserSummary }>('/api/admin/users/toggle-admin', {
+      method: 'POST',
+      body: JSON.stringify({ userId, isAdmin }),
+    });
+    return res.user;
+  }
+
+  public async adminDeleteUser(userId: string): Promise<void> {
+    await this.apiRequest('/api/admin/users/delete', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  public async adminFetchRooms(): Promise<AdminRoomRecord[]> {
+    const res = await this.apiRequest<{ ok: true; rooms: AdminRoomRecord[] }>('/api/admin/rooms');
+    return res.rooms || [];
+  }
+
+  public async adminCloseRoom(roomId: string): Promise<void> {
+    await this.apiRequest('/api/admin/rooms/close', {
+      method: 'POST',
+      body: JSON.stringify({ roomId }),
+    });
+  }
+
+  public async adminBroadcast(message: string, pinBanner: boolean): Promise<AdminServerSettings> {
+    const res = await this.apiRequest<{ ok: true; settings: AdminServerSettings }>('/api/admin/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({ message, pinBanner }),
+    });
+    return res.settings;
+  }
+
+  public async adminUpdateSettings(payload: Partial<AdminServerSettings>): Promise<AdminServerSettings> {
+    const res = await this.apiRequest<{ ok: true; settings: AdminServerSettings }>('/api/admin/settings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.settings;
+  }
+
+  public async adminResetEloAll(): Promise<void> {
+    await this.apiRequest('/api/admin/reset-elo-all', { method: 'POST' });
   }
 
   // ---- Real-time WebSocket Actions ----

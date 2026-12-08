@@ -158,7 +158,12 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
   fs.mkdirSync(dataDir, { recursive: true });
   const dbPath = path.join(dataDir, 'db.json');
 
-  let db = { users: {}, sessions: {} };
+  let db = {
+    users: {},
+    sessions: {},
+    settings: { maintenanceMode: false, allowRegistration: true, announcement: '' },
+    auditLogs: [],
+  };
   try {
     if (fs.existsSync(dbPath)) {
       const raw = fs.readFileSync(dbPath, 'utf8');
@@ -167,11 +172,25 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         db = {
           users: parsed.users || {},
           sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+          settings: {
+            maintenanceMode: Boolean(parsed.settings?.maintenanceMode),
+            allowRegistration:
+              typeof parsed.settings?.allowRegistration === 'boolean'
+                ? parsed.settings.allowRegistration
+                : true,
+            announcement: typeof parsed.settings?.announcement === 'string' ? parsed.settings.announcement : '',
+          },
+          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs.slice(0, 100) : [],
         };
       }
     }
   } catch {
-    db = { users: {}, sessions: {} };
+    db = {
+      users: {},
+      sessions: {},
+      settings: { maintenanceMode: false, allowRegistration: true, announcement: '' },
+      auditLogs: [],
+    };
   }
 
   function hydrateUserShape(user) {
@@ -194,7 +213,17 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     if (!Array.isArray(user.outgoingRequests)) user.outgoingRequests = [];
     if (typeof user.winStreak !== 'number') user.winStreak = 0;
     if (typeof user.bestWinStreak !== 'number') user.bestWinStreak = 0;
+    if (typeof user.banned !== 'boolean') user.banned = false;
+    if (typeof user.banReason !== 'string') user.banReason = '';
     return user;
+  }
+
+  function isAdminUser(user) {
+    return Boolean(user && (user.isAdmin || (user.handle && user.handle.toLowerCase() === 'admin')));
+  }
+
+  function isRootAdminUser(user) {
+    return Boolean(user && user.handle && user.handle.toLowerCase() === 'admin');
   }
 
   for (const u of Object.values(db.users)) {
@@ -214,6 +243,20 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         // ignore write errors
       }
     }, 150);
+  }
+
+  function recordAudit(actor, action, detail = '') {
+    db.auditLogs.unshift({
+      id: 'log_' + crypto.randomBytes(4).toString('hex'),
+      ts: Date.now(),
+      actor: String(actor || 'admin'),
+      action: String(action),
+      detail: String(detail || ''),
+    });
+    if (db.auditLogs.length > 100) {
+      db.auditLogs = db.auditLogs.slice(0, 100);
+    }
+    scheduleSave();
   }
 
   function ensureAdminAccount() {
@@ -284,7 +327,9 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       id: user.id,
       handle: user.handle || undefined,
       isRegistered: Boolean(user.handle && user.passwordHash),
-      isAdmin: Boolean(user.isAdmin || (user.handle && user.handle.toLowerCase() === 'admin')),
+      isAdmin: isAdminUser(user),
+      banned: Boolean(user.banned),
+      banReason: user.banReason || '',
       username: user.username,
       tag: user.tag,
       friendCode: user.friendCode,
@@ -742,6 +787,12 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
   }
 
   function performRegister(body) {
+    if (db.settings.maintenanceMode) {
+      return { ok: false, status: 503, code: 'maintenance_mode' };
+    }
+    if (!db.settings.allowRegistration) {
+      return { ok: false, status: 403, code: 'registration_closed' };
+    }
     const b = body || {};
     const handle = normalizeHandle(b.handle);
     if (!handle) {
@@ -811,6 +862,13 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     const user = handle ? findUserByHandle(handle) : null;
     if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
       return { ok: false, status: 401, code: 'invalid_credentials' };
+    }
+    hydrateUserShape(user);
+    if (user.banned && !isAdminUser(user)) {
+      return { ok: false, status: 403, code: 'account_banned' };
+    }
+    if (db.settings.maintenanceMode && !isAdminUser(user)) {
+      return { ok: false, status: 503, code: 'maintenance_mode' };
     }
     const token = issueSession(user.id);
     return { ok: true, token, user: toFullProfile(user) };
@@ -1106,12 +1164,457 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       return;
     }
 
-    if (urlPath === '/api/admin/reset-accounts' && req.method === 'POST') {
+    function requireAdmin() {
       const auth = getAuthFromReq(req);
-      if (!auth || !(auth.user.isAdmin || (auth.user.handle && auth.user.handle.toLowerCase() === 'admin'))) {
+      if (!auth || !isAdminUser(auth.user)) {
         sendJson(res, 403, { ok: false, code: 'forbidden' });
-        return;
+        return null;
       }
+      return auth;
+    }
+
+    if (urlPath === '/api/admin/overview' && req.method === 'GET') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      const registeredUsers = Object.values(db.users).filter((u) => Boolean(u.handle && u.passwordHash));
+      let activeMatches = 0;
+      let waitingRooms = 0;
+      for (const r of rooms.values()) {
+        if (r.status === 'active') activeMatches += 1;
+        else if (r.status === 'waiting') waitingRooms += 1;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        stats: {
+          totalUsers: registeredUsers.length,
+          onlineUsers: getOnlinePlayersList().length,
+          activeMatches,
+          waitingRooms,
+          queueCount: matchQueue.size,
+          bannedUsers: registeredUsers.filter((u) => u.banned).length,
+          uptimeSec: Math.floor(process.uptime()),
+          memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+        },
+        settings: db.settings,
+        auditLogs: db.auditLogs.slice(0, 50),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/admin/users' && req.method === 'GET') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      const usersList = Object.values(db.users)
+        .filter((u) => Boolean(u.handle && u.passwordHash))
+        .map((u) => {
+          hydrateUserShape(u);
+          const totalGames =
+            (u.stats?.bullet?.games || 0) +
+            (u.stats?.blitz?.games || 0) +
+            (u.stats?.rapid?.games || 0);
+          return {
+            ...toUserSummary(u),
+            friendsCount: (u.friends || []).length,
+            totalGames,
+          };
+        })
+        .sort((a, b) => {
+          if (Boolean(b.isAdmin) !== Boolean(a.isAdmin)) return b.isAdmin ? 1 : -1;
+          const aOn = a.status !== 'offline' ? 1 : 0;
+          const bOn = b.status !== 'offline' ? 1 : 0;
+          if (bOn !== aOn) return bOn - aOn;
+          return (b.ratings?.rapid ?? 1000) - (a.ratings?.rapid ?? 1000);
+        });
+      sendJson(res, 200, { ok: true, users: usersList });
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/create' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const handle = normalizeHandle(body.handle);
+        if (!handle) {
+          sendJson(res, 400, { ok: false, code: 'invalid_handle' });
+          return;
+        }
+        const pw = String(body.password || '');
+        if (pw.length < 4) {
+          sendJson(res, 400, { ok: false, code: 'weak_password' });
+          return;
+        }
+        if (findUserByHandle(handle)) {
+          sendJson(res, 409, { ok: false, code: 'handle_taken' });
+          return;
+        }
+        const rapidElo = Math.max(100, Math.min(3500, Math.round(Number(body.rapidElo) || 1000)));
+        const initialRatings = { bullet: rapidElo, blitz: rapidElo, rapid: rapidElo };
+        const newId = 'u_' + crypto.randomBytes(6).toString('hex');
+        const user = {
+          id: newId,
+          handle,
+          passwordHash: hashPassword(pw),
+          isAdmin: Boolean(body.isAdmin),
+          banned: false,
+          banReason: '',
+          username: String(body.displayName || handle).trim().slice(0, 24) || handle,
+          tag: String(1000 + Math.floor(Math.random() * 9000)),
+          friendCode: createUniqueFriendCode(),
+          flag: String(body.flag || '🇻🇳').slice(0, 8),
+          avatar: { ...DEFAULT_AVATAR },
+          bio: '',
+          ratings: initialRatings,
+          stats: defaultStatsForRatings(initialRatings),
+          ratingHistory: [],
+          recentMatches: [],
+          winStreak: 0,
+          bestWinStreak: 0,
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+          createdAt: new Date().toISOString(),
+        };
+        db.users[newId] = user;
+        recordAudit(auth.user.handle, 'create_user', `@${handle} (${rapidElo} Elo)`);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true, user: toUserSummary(user) });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/update-elo' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const target = db.users[body.userId];
+        if (!target) {
+          sendJson(res, 404, { ok: false, code: 'user_not_found' });
+          return;
+        }
+        hydrateUserShape(target);
+        const clampElo = (v, fb) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.max(100, Math.min(3500, Math.round(n))) : fb;
+        };
+        target.ratings.bullet = clampElo(body.bullet, target.ratings.bullet);
+        target.ratings.blitz = clampElo(body.blitz, target.ratings.blitz);
+        target.ratings.rapid = clampElo(body.rapid, target.ratings.rapid);
+        for (const cat of ['bullet', 'blitz', 'rapid']) {
+          target.stats[cat].peak = Math.max(target.stats[cat].peak || 1000, target.ratings[cat]);
+        }
+        recordAudit(
+          auth.user.handle,
+          'update_elo',
+          `@${target.handle} -> R:${target.ratings.rapid} B:${target.ratings.blitz} Bu:${target.ratings.bullet}`,
+        );
+        pushSocialUpdate(target.id);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true, user: toUserSummary(target) });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/ban' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const target = db.users[body.userId];
+        if (!target) {
+          sendJson(res, 404, { ok: false, code: 'user_not_found' });
+          return;
+        }
+        if (isRootAdminUser(target) || target.id === auth.user.id) {
+          sendJson(res, 400, { ok: false, code: 'forbidden' });
+          return;
+        }
+        hydrateUserShape(target);
+        const banned = Boolean(body.banned);
+        target.banned = banned;
+        target.banReason = banned ? String(body.reason || 'Vi phạm quy định').trim().slice(0, 120) : '';
+        if (banned) {
+          for (const [tok, sess] of Object.entries(db.sessions)) {
+            if (sess && sess.userId === target.id) delete db.sessions[tok];
+          }
+          for (const [k, v] of matchQueue.entries()) {
+            if (v.userId === target.id) matchQueue.delete(k);
+          }
+          for (const [rid, r] of rooms.entries()) {
+            if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
+          }
+          const socks = connections.get(target.id);
+          if (socks) {
+            for (const sock of socks) {
+              sendToSocket(sock, { type: 'toast_error', code: 'account_banned' });
+              sendToSocket(sock, {
+                type: 'auth_ok',
+                user: null,
+                friends: [],
+                incomingRequests: [],
+                outgoingRequests: [],
+                onlinePlayers: getOnlinePlayersList(),
+                openRooms: getOpenRoomsList(),
+                activeMatch: null,
+                announcement: db.settings.announcement || '',
+              });
+            }
+            connections.delete(target.id);
+          }
+        }
+        recordAudit(auth.user.handle, banned ? 'ban_user' : 'unban_user', `@${target.handle}`);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true, user: toUserSummary(target) });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/reset-password' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const target = db.users[body.userId];
+        if (!target) {
+          sendJson(res, 404, { ok: false, code: 'user_not_found' });
+          return;
+        }
+        const pw = String(body.newPassword || '');
+        if (pw.length < 4) {
+          sendJson(res, 400, { ok: false, code: 'weak_password' });
+          return;
+        }
+        target.passwordHash = hashPassword(pw);
+        recordAudit(auth.user.handle, 'reset_password', `@${target.handle}`);
+        sendJson(res, 200, { ok: true });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/toggle-admin' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const target = db.users[body.userId];
+        if (!target) {
+          sendJson(res, 404, { ok: false, code: 'user_not_found' });
+          return;
+        }
+        if (isRootAdminUser(target) || target.id === auth.user.id) {
+          sendJson(res, 400, { ok: false, code: 'forbidden' });
+          return;
+        }
+        target.isAdmin = Boolean(body.isAdmin);
+        recordAudit(
+          auth.user.handle,
+          target.isAdmin ? 'grant_admin' : 'revoke_admin',
+          `@${target.handle}`,
+        );
+        pushSocialUpdate(target.id);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true, user: toUserSummary(target) });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/users/delete' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const target = db.users[body.userId];
+        if (!target) {
+          sendJson(res, 404, { ok: false, code: 'user_not_found' });
+          return;
+        }
+        if (isRootAdminUser(target) || target.id === auth.user.id) {
+          sendJson(res, 400, { ok: false, code: 'forbidden' });
+          return;
+        }
+        const delHandle = target.handle || target.username;
+        delete db.users[target.id];
+        for (const u of Object.values(db.users)) {
+          hydrateUserShape(u);
+          u.friends = u.friends.filter((fid) => fid !== target.id);
+          u.incomingRequests = u.incomingRequests.filter((r) => r.fromId !== target.id);
+          u.outgoingRequests = u.outgoingRequests.filter((r) => r.toId !== target.id);
+        }
+        for (const [tok, sess] of Object.entries(db.sessions)) {
+          if (sess && sess.userId === target.id) delete db.sessions[tok];
+        }
+        for (const [k, v] of matchQueue.entries()) {
+          if (v.userId === target.id) matchQueue.delete(k);
+        }
+        for (const [rid, r] of rooms.entries()) {
+          if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
+        }
+        const socks = connections.get(target.id);
+        if (socks) {
+          for (const sock of socks) {
+            sendToSocket(sock, {
+              type: 'auth_ok',
+              user: null,
+              friends: [],
+              incomingRequests: [],
+              outgoingRequests: [],
+              onlinePlayers: getOnlinePlayersList(),
+              openRooms: getOpenRoomsList(),
+              activeMatch: null,
+              announcement: db.settings.announcement || '',
+            });
+          }
+          connections.delete(target.id);
+        }
+        recordAudit(auth.user.handle, 'delete_user', `@${delHandle}`);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/rooms' && req.method === 'GET') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      const list = Array.from(rooms.values()).map((r) => ({
+        roomId: r.id,
+        roomCode: r.roomCode,
+        status: r.status,
+        isPublic: r.isPublic !== false,
+        isRated: r.isRated !== false,
+        timeControlLabel: r.timeControl?.label || '10+0',
+        movesCount: r.moves?.length || 0,
+        host: db.users[r.hostId] ? toUserSummary(db.users[r.hostId]) : null,
+        white: db.users[r.whiteId] ? toUserSummary(db.users[r.whiteId]) : null,
+        black: db.users[r.blackId] ? toUserSummary(db.users[r.blackId]) : null,
+        createdAt: r.createdAt || Date.now(),
+      }));
+      sendJson(res, 200, { ok: true, rooms: list });
+      return;
+    }
+
+    if (urlPath === '/api/admin/rooms/close' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const room = rooms.get(body.roomId);
+        if (!room) {
+          sendJson(res, 404, { ok: false, code: 'room_not_found' });
+          return;
+        }
+        if (room.status === 'active') {
+          finishRoom(room, '1/2-1/2', 'abandoned');
+        } else if (room.hostId) {
+          sendToUser(room.hostId, { type: 'room_cancelled' });
+        }
+        rooms.delete(room.id);
+        recordAudit(auth.user.handle, 'close_room', `${room.roomCode} (${room.status})`);
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/broadcast' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        const cleanMsg = String(body.message || '').trim().slice(0, 240);
+        if (body.pinBanner !== undefined) {
+          db.settings.announcement = body.pinBanner ? cleanMsg : '';
+          scheduleSave();
+        }
+        broadcastAllSockets({
+          type: 'server_announcement',
+          message: cleanMsg,
+          pinned: Boolean(db.settings.announcement),
+          silent: !cleanMsg,
+          ts: Date.now(),
+          from: auth.user.username,
+        });
+        recordAudit(auth.user.handle, 'broadcast', cleanMsg || '(cleared pinned banner)');
+        sendJson(res, 200, { ok: true, settings: db.settings });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/settings' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      try {
+        const body = await readJsonBody(req);
+        if (typeof body.maintenanceMode === 'boolean') {
+          db.settings.maintenanceMode = body.maintenanceMode;
+        }
+        if (typeof body.allowRegistration === 'boolean') {
+          db.settings.allowRegistration = body.allowRegistration;
+        }
+        if (typeof body.announcement === 'string') {
+          db.settings.announcement = body.announcement.trim().slice(0, 240);
+          broadcastAllSockets({
+            type: 'server_announcement',
+            message: db.settings.announcement,
+            pinned: Boolean(db.settings.announcement),
+            silent: true,
+            ts: Date.now(),
+            from: auth.user.username,
+          });
+        }
+        recordAudit(
+          auth.user.handle,
+          'update_settings',
+          `maintenance=${db.settings.maintenanceMode}, register=${db.settings.allowRegistration}`,
+        );
+        sendJson(res, 200, { ok: true, settings: db.settings });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/api/admin/reset-elo-all' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
+      for (const u of Object.values(db.users)) {
+        if (!u.handle || !u.passwordHash) continue;
+        hydrateUserShape(u);
+        const base = isRootAdminUser(u) ? 1500 : 1000;
+        u.ratings = { bullet: base, blitz: base, rapid: base };
+        u.stats = defaultStatsForRatings(u.ratings);
+        u.ratingHistory = [];
+        u.recentMatches = [];
+        u.winStreak = 0;
+        u.bestWinStreak = 0;
+        pushSocialUpdate(u.id);
+      }
+      recordAudit(auth.user.handle, 'reset_elo_all', 'Reset all player ratings');
+      broadcastLobbyUpdate();
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (urlPath === '/api/admin/reset-accounts' && req.method === 'POST') {
+      const auth = requireAdmin();
+      if (!auth) return;
       const adminId = auth.user.id;
       for (const uid of Object.keys(db.users)) {
         if (uid !== adminId) {
@@ -1147,7 +1650,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         }
       }
       ensureAdminAccount();
-      scheduleSave();
+      recordAudit(auth.user.handle, 'reset_accounts', 'Deleted all non-admin accounts');
       pushSocialUpdate(adminId);
       broadcastLobbyUpdate();
       sendJson(res, 200, { ok: true, remainingUsers: Object.keys(db.users).length });
@@ -1207,6 +1710,15 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
 
   const wss = new WebSocketServer({ server, path: '/ws' });
 
+  function broadcastAllSockets(payload) {
+    const json = JSON.stringify(payload);
+    for (const client of wss.clients) {
+      if (client.readyState === 1) {
+        client.send(json);
+      }
+    }
+  }
+
   const pingInterval = setInterval(() => {
     for (const client of wss.clients) {
       if (client.isAlive === false) {
@@ -1251,7 +1763,15 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       if (type === 'auth') {
         const sess = msg.token ? db.sessions[msg.token] : null;
         const candidate = sess ? db.users[sess.userId] : null;
-        const user = candidate && candidate.handle && candidate.passwordHash ? hydrateUserShape(candidate) : null;
+        let user = candidate && candidate.handle && candidate.passwordHash ? hydrateUserShape(candidate) : null;
+
+        if (user && ((user.banned && !isAdminUser(user)) || (db.settings.maintenanceMode && !isAdminUser(user)))) {
+          sendToSocket(ws, {
+            type: 'toast_error',
+            code: user.banned ? 'account_banned' : 'maintenance_mode',
+          });
+          user = null;
+        }
 
         if (!user) {
           if (authedUserId) {
@@ -1270,6 +1790,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
             onlinePlayers: getOnlinePlayersList(),
             openRooms: getOpenRoomsList(),
             activeMatch: null,
+            announcement: db.settings.announcement || '',
           });
           broadcastLobbyUpdate();
           return;
@@ -1303,6 +1824,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
           type: 'auth_ok',
           ...snap,
           activeMatch,
+          announcement: db.settings.announcement || '',
         });
 
         for (const fid of user.friends || []) {

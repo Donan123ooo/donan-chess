@@ -10,6 +10,7 @@ import {
   Handshake,
   Lightbulb,
   Loader2,
+  Megaphone,
   MessageSquare,
   PanelBottomOpen,
   PanelRightClose,
@@ -86,6 +87,7 @@ import { PlayerBar } from './components/PlayerBar';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { AnalysisPanel } from './components/panels/AnalysisPanel';
+import { AdminPanel } from './components/panels/AdminPanel';
 import { BotsPanel } from './components/panels/BotsPanel';
 import { HistoryPanel } from './components/panels/HistoryPanel';
 import { OnlinePanel } from './components/panels/OnlinePanel';
@@ -250,6 +252,8 @@ export function App() {
     ratingDelta?: number;
   } | null>(null);
   const [onlineToastNotice, setOnlineToastNotice] = useState<string | null>(null);
+  const [serverAnnouncement, setServerAnnouncement] = useState<string>('');
+  const [dismissedAnnouncement, setDismissedAnnouncement] = useState<string>('');
 
   // PWA / App install state
   const [installPromptEvent, setInstallPromptEvent] = useState<Event & { prompt: () => Promise<void> } | null>(null);
@@ -432,7 +436,11 @@ export function App() {
     }
   }, [mode, leaderboardCategory, refreshFullProfile, refreshLeaderboard]);
 
-  // Capture PWA beforeinstallprompt
+  useEffect(() => {
+    if (mode === 'admin' && !onlineUser?.isAdmin) {
+      setMode('play');
+    }
+  }, [mode, onlineUser?.isAdmin]);
   useEffect(() => {
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -514,6 +522,9 @@ export function App() {
         }
 
         if (ev.type === 'auth_ok') {
+          if (typeof ev.announcement === 'string') {
+            setServerAnnouncement(ev.announcement);
+          }
           if (ev.activeMatch && ev.user) {
             const m = ev.activeMatch;
             const myColor: PieceColor = m.white.id === ev.user.id ? 'w' : 'b';
@@ -697,6 +708,13 @@ export function App() {
       } else if (ev.type === 'rematch_declined') {
         setOnlineRematchSent(false);
         showToastNotice(t(settings.language, 'challengeDeclinedToast', { name: '' }));
+      } else if (ev.type === 'server_announcement') {
+        setServerAnnouncement(ev.pinned ? ev.message : '');
+        setDismissedAnnouncement('');
+        if (ev.message && !ev.silent) {
+          showToastNotice(`📢 ${ev.message}`);
+          soundManager.play('notify');
+        }
       } else if (ev.type === 'toast_error') {
         showToastNotice(t(settings.language, `err_${ev.code}`));
       }
@@ -2049,6 +2067,46 @@ export function App() {
           )}
 
           <div className="board-column">
+            {serverAnnouncement && serverAnnouncement !== dismissedAnnouncement && (
+              <div
+                style={{
+                  width: '100%',
+                  background: 'linear-gradient(90deg, rgba(246,196,54,0.2), rgba(217,155,16,0.12))',
+                  border: '1px solid rgba(246, 196, 54, 0.55)',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  marginBottom: 6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  fontSize: 12,
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <Megaphone size={14} color="#f6c436" style={{ flexShrink: 0 }} />
+                  <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <strong style={{ color: '#f6c436' }}>{t(lang, 'serverNoticePrefix')}:</strong>{' '}
+                    {serverAnnouncement}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDismissedAnnouncement(serverAnnouncement)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: 2,
+                    flexShrink: 0,
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
             {mobileBoardFocused && (
               <MobileMoveStrip
                 moves={
@@ -2811,6 +2869,7 @@ export function App() {
                   showToastNotice(t(lang, 'err_request_failed'));
                 }
               }}
+              onOpenAdmin={() => setMode('admin')}
               onSaveProfileEdit={async (payload: {
                 username: string;
                 flag: string;
@@ -2847,6 +2906,16 @@ export function App() {
                 setSavedGames([]);
               }}
               isFriendIds={new Set(friends.map((f) => f.id))}
+            />
+          )}
+
+          {mode === 'admin' && onlineUser?.isAdmin && (
+            <AdminPanel
+              lang={lang}
+              currentUser={onlineUser}
+              onRefreshLeaderboard={() => void refreshLeaderboard(leaderboardCategory)}
+              onRefreshProfile={() => void refreshFullProfile()}
+              onShowToast={showToastNotice}
             />
           )}
 
