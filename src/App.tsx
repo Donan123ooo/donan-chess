@@ -350,6 +350,7 @@ export function App() {
     root.style.setProperty('--accent-green-hover', appTheme.accentHover);
     root.style.setProperty('--accent-green-shadow', appTheme.accentShadow);
     root.style.setProperty('--accent-soft', appTheme.accentSoft);
+    root.style.setProperty('--accent-text', appTheme.accentText || '#ffffff');
     root.style.setProperty(
       '--sidebar-w',
       `${settings.sidebarCollapsed ? 64 : settings.sidebarWidth}px`,
@@ -1909,9 +1910,19 @@ export function App() {
       ? puzzleHintArrow
       : mode === 'play'
         ? playHintArrow
-        : mode === 'analysis' && engineEnabled && engineResult?.bestMove
-          ? parseUci(engineResult.bestMove)
-          : null;
+        : null;
+
+  // Chessigma-style numbered green MultiPV engine arrows in Analysis mode
+  const analysisEngineArrows = useMemo(() => {
+    if (mode !== 'analysis' || !engineEnabled || !engineResult?.lines?.length) return undefined;
+    return engineResult.lines
+      .slice(0, 3)
+      .filter((l) => Boolean(l.pv?.[0]))
+      .map((l) => {
+        const { from, to } = parseUci(l.pv[0]);
+        return { from, to, rank: l.multipv };
+      });
+  }, [mode, engineEnabled, engineResult]);
 
   const canTakebackMode = activeSubMode === 'bot' || activeSubMode === 'local';
   const hasPlayerMoved =
@@ -1969,6 +1980,7 @@ export function App() {
         width={settings.sidebarWidth}
         collapsed={settings.sidebarCollapsed}
         onlineBadgeCount={incomingChallenges.length + incomingFriendReqs.length}
+        onlineCount={onlinePlayers.length}
         onlineUser={onlineUser}
         fallbackAvatar={profile.avatar || DEFAULT_USER_AVATAR}
         fallbackName={profile.username}
@@ -2107,6 +2119,7 @@ export function App() {
                 isCheckmate={isActiveCheckmate}
                 premove={mode === 'play' ? premove : mode === 'online' ? onlinePremove : null}
                 hintArrow={activeHintArrow}
+                engineArrows={mode === 'analysis' ? analysisEngineArrows : undefined}
                 hintSquare={mode === 'puzzles' ? puzzleHintSquare : null}
                 classificationBadge={activeClassificationBadge}
                 onMove={(from, to, promo) => {

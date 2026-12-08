@@ -5,8 +5,8 @@ const PROFILE_KEY = 'chessclone_profile_v1';
 const HISTORY_KEY = 'chessclone_history_v1';
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  appTheme: 'classic-dark',
-  boardTheme: 'green',
+  appTheme: 'chessigma-dark',
+  boardTheme: 'chessigma-blue',
   pieceStyle: 'neo',
   coordMode: 'inside',
   animationStyle: 'smooth',
@@ -42,11 +42,21 @@ export const DEFAULT_PROFILE: UserProfile = {
   draws: 0,
 };
 
+const CHESSIGMA_MIGRATE_KEY = 'donan_chessigma_default_v1';
+
 export function loadSettings(): UserSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed: UserSettings = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+    if (!localStorage.getItem(CHESSIGMA_MIGRATE_KEY)) {
+      localStorage.setItem(CHESSIGMA_MIGRATE_KEY, '1');
+      if (!parsed.liquidGlass) {
+        parsed.appTheme = 'chessigma-dark';
+        parsed.boardTheme = 'chessigma-blue';
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
+      }
+    }
+    return parsed;
   } catch {
     return DEFAULT_SETTINGS;
   }

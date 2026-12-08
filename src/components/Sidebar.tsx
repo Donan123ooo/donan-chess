@@ -24,6 +24,7 @@ interface SidebarProps {
   width: number;
   collapsed: boolean;
   onlineBadgeCount?: number;
+  onlineCount?: number;
   onlineUser?: OnlineUserSummary | null;
   fallbackAvatar?: UserAvatar;
   fallbackName?: string;
@@ -44,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   width,
   collapsed,
   onlineBadgeCount = 0,
+  onlineCount = 0,
   onlineUser = null,
   fallbackAvatar,
   fallbackName = 'Kỳ Thủ',
@@ -122,10 +124,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
             title="Donan Chess"
           >
-            <svg viewBox="0 0 36 36" width={26} height={26} style={{ flexShrink: 0 }}>
+            <svg viewBox="0 0 36 36" width={24} height={24} style={{ flexShrink: 0 }}>
               <path
-                d="M18 4c-4 0-7.2 3.2-7.2 7.2 0 2.6 1.4 4.9 3.6 6.2-1.8 1.7-2.9 4.2-3.2 7.1-3.2 1.4-5.4 4-5.4 7.5h24.4c0-3.5-2.2-6.1-5.4-7.5-.3-2.9-1.4-5.4-3.2-7.1 2.2-1.3 3.6-3.6 3.6-6.2C25.2 7.2 22 4 18 4z"
-                fill="var(--accent-green)"
+                d="M11 7h3v3h2V7h4v3h2V7h3v6l-2.5 2.5v10l2.5 3.5H11l2.5-3.5v-10L11 13V7zm-2 23h18v2.5H9V30z"
+                fill="#f8fafc"
               />
             </svg>
             {!collapsed && (
@@ -133,15 +135,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="sidebar-brand-text"
                 style={{
                   fontFamily: 'Montserrat, Inter, sans-serif',
-                  fontWeight: 800,
-                  fontSize: 15.5,
-                  letterSpacing: '-0.03em',
+                  fontWeight: 900,
+                  fontSize: 14.5,
+                  letterSpacing: '0.04em',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                 }}
               >
-                Donan<span style={{ color: 'var(--accent-green)' }}> Chess</span>
+                DONAN <span style={{ color: 'var(--accent-green)' }}>CHESS</span>
               </span>
             )}
             {collapsed && (
@@ -149,13 +151,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className="mobile-brand-fallback"
                 style={{
                   fontFamily: 'Montserrat, Inter, sans-serif',
-                  fontWeight: 800,
-                  fontSize: 15.5,
-                  letterSpacing: '-0.03em',
+                  fontWeight: 900,
+                  fontSize: 14.5,
+                  letterSpacing: '0.04em',
                   whiteSpace: 'nowrap',
                 }}
               >
-                Donan<span style={{ color: 'var(--accent-green)' }}> Chess</span>
+                DONAN <span style={{ color: 'var(--accent-green)' }}>CHESS</span>
               </span>
             )}
           </button>
@@ -227,15 +229,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title={t(lang, item.labelKey)}
                 style={{
                   justifyContent: collapsed ? 'center' : 'flex-start',
-                  background: active ? 'var(--bg-hover)' : 'transparent',
+                  background: active ? 'var(--accent-soft)' : 'transparent',
                   color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  fontWeight: active ? 700 : 600,
-                  fontSize: 14,
-                  borderLeft: collapsed
-                    ? 'none'
-                    : active
-                      ? `3px solid ${item.color}`
-                      : '3px solid transparent',
+                  fontWeight: active ? 800 : 600,
+                  fontSize: 13.5,
+                  borderRadius: 12,
+                  border: active ? '1.5px solid var(--accent-green)' : '1.5px solid transparent',
                 }}
               >
                 <span style={{ color: active ? item.color : 'var(--text-muted)', display: 'flex', flexShrink: 0 }}>
@@ -275,34 +274,86 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className="sidebar-bottom"
         style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '0 6px' }}
       >
-        <button
-          type="button"
-          className="sidebar-account-pill"
-          onClick={() => {
-            if (onlineUser?.isRegistered) onSelectMode('profile');
-            else onOpenAuth();
-          }}
-          title={onlineUser?.isRegistered ? onlineUser.username : t(lang, 'login')}
-        >
-          <UserAvatarBadge
-            avatar={onlineUser?.avatar ?? fallbackAvatar}
-            size={26}
-            rounded={6}
-            onlineDot={onlineUser?.status}
-          />
-          {!collapsed && (
-            <div className="sidebar-label" style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {onlineUser?.username || fallbackName}
+        {!collapsed && onlineCount > 0 && (
+          <div
+            className="desktop-only"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 10px 2px',
+              fontSize: 11.5,
+              fontWeight: 700,
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                background: '#22c55e',
+                boxShadow: '0 0 8px rgba(34,197,94,0.8)',
+                flexShrink: 0,
+              }}
+            />
+            <span>{t(lang, 'onlineCounter', { count: onlineCount })}</span>
+          </div>
+        )}
+
+        {onlineUser?.isRegistered ? (
+          <button
+            type="button"
+            className="sidebar-account-pill"
+            onClick={() => onSelectMode('profile')}
+            title={onlineUser.username}
+          >
+            <UserAvatarBadge
+              avatar={onlineUser.avatar ?? fallbackAvatar}
+              size={26}
+              rounded={6}
+              onlineDot={onlineUser.status}
+            />
+            {!collapsed && (
+              <div className="sidebar-label" style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {onlineUser.username}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--accent-green)', fontWeight: 800 }}>
+                  {onlineUser.ratings.rapid} Elo
+                </div>
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--accent-green)', fontWeight: 700 }}>
-                {onlineUser?.isRegistered
-                  ? `${onlineUser.ratings.rapid} Elo`
-                  : t(lang, 'login')}
-              </div>
-            </div>
-          )}
-        </button>
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="sidebar-account-pill is-guest-cta"
+            onClick={onOpenAuth}
+            title={`${t(lang, 'login')} (${fallbackName})`}
+            style={{ position: 'relative' }}
+          >
+            <UserAvatarBadge
+              avatar={onlineUser?.avatar ?? fallbackAvatar}
+              size={24}
+              rounded={6}
+              onlineDot={onlineUser?.status}
+            />
+            {!collapsed && (
+              <span
+                className="sidebar-label"
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t(lang, 'login')}
+              </span>
+            )}
+            <span className="sidebar-free-badge">{t(lang, 'freeBadge')}</span>
+          </button>
+        )}
         <button
           type="button"
           className="sidebar-nav-btn"

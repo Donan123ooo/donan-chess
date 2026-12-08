@@ -1,6 +1,30 @@
 import type { AppTheme, AppThemeId, BoardTheme, BoardThemeId, TimeControl } from '../types/chess';
 
 export const APP_THEMES: Record<AppThemeId, AppTheme> = {
+  'chessigma-dark': {
+    id: 'chessigma-dark',
+    nameVi: 'Chessigma Vàng Đen',
+    nameEn: 'Chessigma Gold Dark',
+    isLight: false,
+    bgMain: '#0d0f12',
+    bgSidebar: '#12151b',
+    bgPanel: '#15181f',
+    bgPanelHeader: '#101318',
+    bgPanelElevated: '#1b1f28',
+    bgSurface: '#202530',
+    bgInput: '#0c0e13',
+    bgHover: '#282e3b',
+    borderSubtle: 'rgba(255, 255, 255, 0.09)',
+    borderStrong: 'rgba(246, 196, 54, 0.36)',
+    textPrimary: '#f8fafc',
+    textSecondary: 'rgba(226, 232, 240, 0.8)',
+    textMuted: 'rgba(148, 163, 184, 0.66)',
+    accent: '#f6c436',
+    accentHover: '#ffd454',
+    accentShadow: '#b8880e',
+    accentSoft: 'rgba(246, 196, 54, 0.16)',
+    accentText: '#111318',
+  },
   'classic-dark': {
     id: 'classic-dark',
     nameVi: 'Chess.com Cổ Điển',
@@ -236,6 +260,17 @@ export const APP_THEMES: Record<AppThemeId, AppTheme> = {
 };
 
 export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
+  'chessigma-blue': {
+    id: 'chessigma-blue',
+    nameVi: 'Xanh Thép Chessigma',
+    nameEn: 'Chessigma Steel Blue',
+    light: '#e8edf2',
+    dark: '#4d7396',
+    lastMoveLight: '#f3d88c',
+    lastMoveDark: '#c9a648',
+    coordLight: '#4d7396',
+    coordDark: '#e8edf2',
+  },
   green: {
     id: 'green',
     nameVi: 'Xanh Chess.com',

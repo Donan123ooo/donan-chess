@@ -49,6 +49,7 @@ interface ChessBoardProps {
   isCheckmate?: boolean;
   premove?: { from: string; to: string } | null;
   hintArrow?: { from: string; to: string } | null;
+  engineArrows?: Array<{ from: string; to: string; rank: number }>;
   hintSquare?: string | null;
   classificationBadge?: { square: string; type: MoveClassification } | null;
   onMove: (from: string, to: string, promotion?: PieceType) => boolean;
@@ -130,6 +131,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   isCheckmate = false,
   premove,
   hintArrow,
+  engineArrows,
   hintSquare,
   classificationBadge,
   onMove,
@@ -957,7 +959,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           </div>
 
           {/* SVG Arrow Overlay */}
-          {(userArrows.length > 0 || hintArrow) && (
+          {(userArrows.length > 0 || hintArrow || (engineArrows && engineArrows.length > 0)) && (
             <svg
               viewBox="0 0 800 800"
               style={{
@@ -969,6 +971,47 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 zIndex: 10,
               }}
             >
+              {engineArrows &&
+                engineArrows.map((ea) => {
+                  const color =
+                    ea.rank === 1
+                      ? 'rgba(116, 185, 58, 0.88)'
+                      : ea.rank === 2
+                        ? 'rgba(116, 185, 58, 0.62)'
+                        : 'rgba(116, 185, 58, 0.44)';
+                  const c1 = squareToCoords(ea.from, flipped);
+                  const c2 = squareToCoords(ea.to, flipped);
+                  const x1 = c1.col * 100 + 50;
+                  const y1 = c1.row * 100 + 50;
+                  const x2 = c2.col * 100 + 50;
+                  const y2 = c2.row * 100 + 50;
+                  const bx = x1 + (x2 - x1) * 0.54;
+                  const by = y1 + (y2 - y1) * 0.54;
+                  return (
+                    <g key={`eng-${ea.rank}-${ea.from}-${ea.to}`}>
+                      {renderArrowSvg(ea.from, ea.to, color, `eng-arr-${ea.rank}`, 1)}
+                      <circle
+                        cx={bx}
+                        cy={by}
+                        r={16}
+                        fill="#74b93a"
+                        stroke="#0d1208"
+                        strokeWidth={2.5}
+                      />
+                      <text
+                        x={bx}
+                        y={by + 5.5}
+                        textAnchor="middle"
+                        fontSize={17}
+                        fontWeight={900}
+                        fill="#0d1208"
+                        fontFamily="Inter, system-ui, sans-serif"
+                      >
+                        {ea.rank}
+                      </text>
+                    </g>
+                  );
+                })}
               {hintArrow && (
                 <g style={{ filter: 'drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65))' }}>
                   {renderArrowSvg(hintArrow.from, hintArrow.to, 'rgba(250, 204, 21, 0.94)', 'hint-arrow', 0.96)}

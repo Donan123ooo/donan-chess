@@ -333,6 +333,9 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     disableInternetBtn: 'Tắt',
     copyInternetLink: 'Chép link chơi 4G / Khác mạng',
     internetPlayHint: 'Gửi link này cho bạn bè dùng 4G hoặc Wi-Fi khác để chơi ngay trên trình duyệt, hoặc dán vào ô Máy chủ trong app Android.',
+    bestMoveBadge: 'NƯỚC TỐT NHẤT',
+    freeBadge: 'Miễn phí',
+    onlineCounter: '{count} đang online',
   },
   en: {
     brand: 'Donan Chess',
@@ -666,6 +669,9 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     disableInternetBtn: 'Stop',
     copyInternetLink: 'Copy Internet Play Link',
     internetPlayHint: 'Share this link with friends on 4G or another Wi-Fi to play immediately in any browser, or paste into the Android APK Server box.',
+    bestMoveBadge: 'BEST MOVE',
+    freeBadge: 'Free',
+    onlineCounter: '{count} online',
   },
 };
 

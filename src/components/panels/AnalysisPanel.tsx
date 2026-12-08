@@ -192,134 +192,245 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
         </div>
       </div>
 
-      {/* Live Engine MultiPV Lines */}
-      {engineEnabled && (
-        <div
-          style={{
-            padding: '8px 12px',
-            background: 'var(--bg-input)',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span
+      {/* Chessigma-style Gold BEST MOVE Card & MultiPV Lines */}
+      {engineEnabled && (() => {
+        const lines = engineResult?.lines?.slice(0, 3) ?? [];
+        const topLine = lines[0];
+        const topCp = topLine ? topLine.cp : engineResult?.cp ?? 0;
+        const topMate = topLine ? topLine.mate : engineResult?.mate;
+        const topWhiteWinning = topMate !== undefined ? topMate > 0 : topCp >= 0;
+        const topMoveSan = topLine?.pvSan?.[0] || engineResult?.pvSan?.[0] || '...';
+        const topMoveUci = topLine?.pv?.[0] || engineResult?.bestMove || '';
+        const depthNow = engineResult?.depth ?? 0;
+        const depthPct = Math.min(100, Math.max(8, Math.round((depthNow / 18) * 100)));
+
+        return (
+          <div
+            style={{
+              padding: '12px 12px 10px',
+              background: 'var(--bg-input)',
+              borderBottom: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 9,
+            }}
+          >
+            {/* Gold-bordered BEST MOVE card */}
+            <button
+              type="button"
+              onClick={() => topMoveUci && onPlayEngineMove?.(topMoveUci)}
               style={{
-                fontSize: 10.5,
-                fontWeight: 800,
-                color: 'var(--accent-green)',
-                background: 'var(--accent-soft)',
-                padding: '2px 7px',
-                borderRadius: 999,
-                letterSpacing: '0.02em',
+                position: 'relative',
+                width: '100%',
+                marginTop: 5,
+                padding: '12px 12px 10px',
+                borderRadius: 14,
+                border: '1.5px solid var(--accent-green)',
+                background: 'var(--bg-panel-header)',
+                color: 'var(--text-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                cursor: topMoveUci && onPlayEngineMove ? 'pointer' : 'default',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.28)',
               }}
             >
-              {engineResult?.engineName || 'Stockfish 10 WASM'}
-            </span>
-            <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-              {t(lang, 'depthLabel')} {engineResult?.depth ?? 0}
-              {engineResult?.nodes ? ` • ${Math.round(engineResult.nodes / 1000)}k nodes` : ''}
-            </span>
-          </div>
-
-          {engineResult?.lines && engineResult.lines.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {engineResult.lines.slice(0, 3).map((line) => {
-                const whiteWinning = line.mate !== undefined ? line.mate > 0 : line.cp >= 0;
-                const firstUci = line.pv[0];
-                return (
-                  <button
-                    key={line.multipv}
-                    type="button"
-                    onClick={() => firstUci && onPlayEngineMove?.(firstUci)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      background: line.multipv === 1 ? 'var(--bg-panel-elevated)' : 'transparent',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 5,
-                      padding: '4px 6px',
-                      cursor: firstUci && onPlayEngineMove ? 'pointer' : 'default',
-                      textAlign: 'left',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        minWidth: 44,
-                        textAlign: 'center',
-                        padding: '2px 5px',
-                        borderRadius: 4,
-                        fontWeight: 800,
-                        fontSize: 11.5,
-                        flexShrink: 0,
-                        background: whiteWinning ? '#ffffff' : '#383633',
-                        color: whiteWinning ? '#1e1d1b' : '#ffffff',
-                      }}
-                    >
-                      {formatEvalDisplay(line.cp, line.mate)}
-                    </span>
-                    <span
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: 12,
-                        fontWeight: line.multipv === 1 ? 700 : 500,
-                        color: line.multipv === 1 ? 'var(--text-primary)' : 'var(--text-secondary)',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {line.pvSan.length ? line.pvSan.join(' ') : '...'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span
                 style={{
-                  minWidth: 44,
-                  textAlign: 'center',
-                  padding: '2px 6px',
-                  borderRadius: 4,
-                  fontWeight: 800,
-                  fontSize: 12,
-                  background:
-                    engineResult && (engineResult.mate ? engineResult.mate > 0 : engineResult.cp >= 0)
-                      ? '#ffffff'
-                      : '#383633',
-                  color:
-                    engineResult && (engineResult.mate ? engineResult.mate > 0 : engineResult.cp >= 0)
-                      ? '#1e1d1b'
-                      : '#ffffff',
-                }}
-              >
-                {engineResult ? formatEvalDisplay(engineResult.cp, engineResult.mate) : '0.0'}
-              </span>
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
+                  position: 'absolute',
+                  top: -9,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: 'var(--accent-green)',
+                  color: 'var(--accent-text, #111318)',
+                  fontSize: 9.5,
+                  fontWeight: 900,
+                  letterSpacing: '0.06em',
+                  padding: '2px 9px',
+                  borderRadius: 999,
                   whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                 }}
               >
-                {engineResult?.pvSan.length ? engineResult.pvSan.join(' ') : '...'}
+                {t(lang, 'bestMoveBadge')}
               </span>
+              <span
+                style={{
+                  fontSize: 19,
+                  fontWeight: 900,
+                  letterSpacing: '-0.02em',
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {topMoveSan}
+              </span>
+              <span
+                style={{
+                  minWidth: 56,
+                  textAlign: 'center',
+                  padding: '4px 10px',
+                  borderRadius: 8,
+                  fontWeight: 900,
+                  fontSize: 13.5,
+                  fontVariantNumeric: 'tabular-nums',
+                  background: topWhiteWinning ? '#ffffff' : '#232730',
+                  color: topWhiteWinning ? '#111318' : '#ffffff',
+                  border: topWhiteWinning ? 'none' : '1px solid rgba(255,255,255,0.18)',
+                }}
+              >
+                {engineResult ? formatEvalDisplay(topCp, topMate) : '0.0'}
+              </span>
+            </button>
+
+            {/* Stockfish 19 Gold Depth Bar */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    color: 'var(--accent-green)',
+                    background: 'var(--accent-soft)',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    letterSpacing: '0.02em',
+                  }}
+                >
+                  {engineResult?.engineName || 'Stockfish 19 NNUE'}
+                </span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                  {t(lang, 'depthLabel')} {depthNow}
+                  {engineResult?.nodes ? ` • ${Math.round(engineResult.nodes / 1000)}k nodes` : ''}
+                </span>
+              </div>
+              <div
+                style={{
+                  position: 'relative',
+                  height: 6,
+                  borderRadius: 999,
+                  background: 'rgba(255,255,255,0.1)',
+                  overflow: 'visible',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${depthPct}%`,
+                    height: '100%',
+                    borderRadius: 999,
+                    background: 'var(--accent-green)',
+                    transition: 'width 180ms ease',
+                  }}
+                />
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: `${Math.min(92, Math.max(8, depthPct))}%`,
+                    transform: 'translateX(-50%)',
+                    minWidth: 22,
+                    height: 16,
+                    padding: '0 5px',
+                    borderRadius: 999,
+                    background: 'var(--accent-green)',
+                    color: 'var(--accent-text, #111318)',
+                    fontSize: 10,
+                    fontWeight: 900,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                  }}
+                >
+                  {depthNow}
+                </span>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Numbered Green MultiPV Lines */}
+            {lines.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                {lines.map((line) => {
+                  const whiteWinning = line.mate !== undefined ? line.mate > 0 : line.cp >= 0;
+                  const firstUci = line.pv[0];
+                  return (
+                    <button
+                      key={line.multipv}
+                      type="button"
+                      onClick={() => firstUci && onPlayEngineMove?.(firstUci)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 7,
+                        background: line.multipv === 1 ? 'var(--bg-panel-elevated)' : 'var(--bg-panel-header)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 10,
+                        padding: '5px 8px',
+                        cursor: firstUci && onPlayEngineMove ? 'pointer' : 'default',
+                        textAlign: 'left',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: '50%',
+                          background: '#74b93a',
+                          color: '#0d1208',
+                          fontSize: 11,
+                          fontWeight: 900,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {line.multipv}
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 46,
+                          textAlign: 'center',
+                          padding: '2px 6px',
+                          borderRadius: 6,
+                          fontWeight: 800,
+                          fontSize: 11.5,
+                          fontVariantNumeric: 'tabular-nums',
+                          flexShrink: 0,
+                          background: whiteWinning ? '#ffffff' : '#232730',
+                          color: whiteWinning ? '#111318' : '#ffffff',
+                        }}
+                      >
+                        {formatEvalDisplay(line.cp, line.mate)}
+                      </span>
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          fontSize: 12,
+                          fontWeight: line.multipv === 1 ? 700 : 500,
+                          color: line.multipv === 1 ? 'var(--text-primary)' : 'var(--text-secondary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {line.pvSan.length ? line.pvSan.join(' ') : '...'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+                <span>{engineResult?.pvSan.length ? engineResult.pvSan.join(' ') : '...'}</span>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Sub-tabs */}
       <div

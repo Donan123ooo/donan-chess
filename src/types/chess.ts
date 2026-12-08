@@ -7,6 +7,7 @@ export type BotChallengeMode = 'challenge' | 'friendly';
 export type ColorChoice = 'w' | 'b' | 'random';
 
 export type AppThemeId =
+  | 'chessigma-dark'
   | 'classic-dark'
   | 'midnight-blue'
   | 'emerald-forest'
@@ -19,6 +20,7 @@ export type AppThemeId =
   | 'liquid-glass-light';
 
 export type BoardThemeId =
+  | 'chessigma-blue'
   | 'green'
   | 'walnut'
   | 'icy'
@@ -72,6 +74,7 @@ export interface AppTheme {
   accentHover: string;
   accentShadow: string;
   accentSoft: string;
+  accentText?: string;
 }
 
 export interface BoardTheme {
