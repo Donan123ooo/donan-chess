@@ -1112,6 +1112,174 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       return;
     }
 
+    if (urlPath === '/api/auth/delete-account' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const handle = normalizeHandle(body.handle);
+        const password = String(body.password || '');
+        const target = handle ? findUserByHandle(handle) : null;
+        if (!target || !target.passwordHash || !verifyPassword(password, target.passwordHash)) {
+          sendJson(res, 401, { ok: false, code: 'invalid_credentials' });
+          return;
+        }
+        if (isRootAdminUser(target)) {
+          sendJson(res, 400, { ok: false, code: 'forbidden' });
+          return;
+        }
+        const delHandle = target.handle || target.username;
+        delete db.users[target.id];
+        for (const u of Object.values(db.users)) {
+          hydrateUserShape(u);
+          u.friends = u.friends.filter((fid) => fid !== target.id);
+          u.incomingRequests = u.incomingRequests.filter((r) => r.fromId !== target.id);
+          u.outgoingRequests = u.outgoingRequests.filter((r) => r.toId !== target.id);
+        }
+        for (const [tok, sess] of Object.entries(db.sessions)) {
+          if (sess && sess.userId === target.id) delete db.sessions[tok];
+        }
+        for (const [k, v] of matchQueue.entries()) {
+          if (v.userId === target.id) matchQueue.delete(k);
+        }
+        for (const [rid, r] of rooms.entries()) {
+          if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
+        }
+        const socks = connections.get(target.id);
+        if (socks) {
+          for (const sock of socks) {
+            sendToSocket(sock, {
+              type: 'auth_ok',
+              user: null,
+              friends: [],
+              incomingRequests: [],
+              outgoingRequests: [],
+              onlinePlayers: getOnlinePlayersList(),
+              openRooms: getOpenRoomsList(),
+              activeMatch: null,
+              announcement: db.settings.announcement || '',
+            });
+          }
+          connections.delete(target.id);
+        }
+        recordAudit(delHandle, 'self_delete_account', `@${delHandle}`);
+        scheduleSave();
+        broadcastLobbyUpdate();
+        sendJson(res, 200, { ok: true });
+      } catch {
+        sendJson(res, 400, { ok: false, code: 'bad_request' });
+      }
+      return;
+    }
+
+    if (urlPath === '/privacy' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Privacy Policy — Donan Chess</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0d0f12; color: #e2e8f0; line-height: 1.65; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .card { background: #161920; border: 1px solid #262b36; border-radius: 14px; padding: 24px; margin-top: 16px; }
+  h1 { color: #f6c436; margin-top: 0; font-size: 26px; }
+  h2 { color: #f6c436; font-size: 18px; margin-top: 22px; }
+  a { color: #f6c436; }
+  .muted { color: #94a3b8; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Chính sách Quyền riêng tư / Privacy Policy — Donan Chess</h1>
+    <p class="muted">App ID: <code>com.donanchess.app</code> • Last updated: December 8, 2026</p>
+    <div class="card">
+      <h2>1. Dữ liệu chúng tôi thu thập / Data We Collect</h2>
+      <p><strong>Tiếng Việt:</strong> Donan Chess chỉ thu thập dữ liệu tối thiểu để vận hành tính năng chơi cờ trực tuyến: tên đăng nhập (@handle), tên hiển thị, mật khẩu được mã hóa an toàn (scrypt + salt), điểm Elo, lịch sử ván đấu, danh sách bạn bè và tin nhắn chat trong trận đấu. Ứng dụng <strong>không</strong> thu thập vị trí GPS, danh bạ, camera, micro, hay chạy quảng cáo theo dõi bên thứ ba.</p>
+      <p><strong>English:</strong> Donan Chess collects only the minimum information required for online chess multiplayer: username (@handle), display name, securely hashed passwords (salted scrypt), Elo ratings, match history, friend lists, and in-match chat messages. We collect <strong>no</strong> GPS location, contacts, camera/microphone data, or third-party advertising trackers.</p>
+
+      <h2>2. Cách sử dụng dữ liệu / How Data Is Used</h2>
+      <p>Dữ liệu được dùng để xác thực tài khoản đồng bộ giữa Web, PC và Android, ghép trận đấu, tính Elo chuẩn và hiển thị Bảng xếp hạng.</p>
+
+      <h2>3. Xóa tài khoản &amp; Dữ liệu / Account &amp; Data Deletion</h2>
+      <p>Bạn có thể tự xóa vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan bất cứ lúc nào tại trang: <a href="/delete-account">https://donan-chess-server.onrender.com/delete-account</a>.</p>
+
+      <h2>4. Liên hệ / Contact</h2>
+      <p>Nhà phát triển / Developer: Donan Chess Team • <a href="https://github.com/Donan123ooo/donan-chess">github.com/Donan123ooo/donan-chess</a></p>
+    </div>
+  </div>
+</body>
+</html>`);
+      return;
+    }
+
+    if (urlPath === '/delete-account' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Delete Account — Donan Chess</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0d0f12; color: #e2e8f0; line-height: 1.6; }
+  .wrap { max-width: 520px; margin: 40px auto; padding: 20px; }
+  .card { background: #161920; border: 1px solid #262b36; border-radius: 14px; padding: 24px; }
+  h1 { color: #f6c436; margin-top: 0; font-size: 22px; }
+  label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 4px; color: #cbd5e1; }
+  input { width: 100%; box-sizing: border-box; height: 40px; border-radius: 8px; border: 1px solid #334155; background: #0b0d11; color: #fff; padding: 0 12px; font-size: 14px; }
+  button { margin-top: 16px; width: 100%; height: 42px; border: none; border-radius: 8px; background: #dc2626; color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; }
+  #msg { margin-top: 14px; font-size: 13.5px; font-weight: 700; }
+  a { color: #f6c436; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Xóa tài khoản / Delete Donan Chess Account</h1>
+      <p>Nhập tên đăng nhập và mật khẩu của bạn để xóa vĩnh viễn tài khoản, hồ sơ, Elo, bạn bè và lịch sử đấu trên máy chủ <strong>Donan Chess</strong> (<code>com.donanchess.app</code>).</p>
+      <form id="f">
+        <label for="h">Tên đăng nhập (@handle)</label>
+        <input id="h" required placeholder="vd: player_name" />
+        <label for="p">Mật khẩu (Password)</label>
+        <input id="p" type="password" required />
+        <button type="submit">Xác nhận xóa vĩnh viễn / Permanently Delete</button>
+      </form>
+      <div id="msg"></div>
+      <p style="margin-top:18px;font-size:12.5px;color:#94a3b8;"><a href="/privacy">← Chính sách quyền riêng tư / Privacy Policy</a></p>
+    </div>
+  </div>
+  <script>
+    document.getElementById('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('msg');
+      msg.textContent = 'Đang xử lý...';
+      msg.style.color = '#facc15';
+      try {
+        const res = await fetch('/api/auth/delete-account', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: document.getElementById('h').value, password: document.getElementById('p').value })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          msg.textContent = 'Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu liên quan.';
+          msg.style.color = '#4ade80';
+          e.target.reset();
+        } else {
+          msg.textContent = 'Lỗi: ' + (data.code || 'invalid_credentials');
+          msg.style.color = '#f87171';
+        }
+      } catch {
+        msg.textContent = 'Không kết nối được máy chủ.';
+        msg.style.color = '#f87171';
+      }
+    });
+  </script>
+</body>
+</html>`);
+      return;
+    }
+
     if (urlPath === '/api/auth/me' && req.method === 'GET') {
       const auth = getAuthFromReq(req);
       if (!auth) {

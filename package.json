@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "app": "npm.cmd run build && electron electron/main.cjs",
     "build:app": "tsc --noEmit && vite build && electron-builder --win portable",
-    "build:apk": "powershell -ExecutionPolicy Bypass -File Build-AndroidAPK.ps1"
+    "build:apk": "powershell -ExecutionPolicy Bypass -File Build-AndroidAPK.ps1",
+    "build:aab": "powershell -ExecutionPolicy Bypass -File Build-AndroidAAB.ps1"
   },
   "dependencies": {
     "@capacitor/core": "^9.1.1",
