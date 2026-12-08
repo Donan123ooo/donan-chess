@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
+  Crown,
   Globe,
   Link2,
   Loader2,
+  Lock,
   LogIn,
   MessageSquare,
   Plus,
@@ -553,157 +555,244 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
         </div>
       )}
 
-      {/* Account Auth Banner / Profile Strip */}
-      {!user?.isRegistered && (
+      {/* Mandatory Login Gate for Online Play */}
+      {!user?.isRegistered && !activeMatch ? (
         <div
           style={{
-            padding: '8px 12px',
-            background: 'var(--accent-soft)',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
-        >
-          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.3, flex: 1 }}>
-            {t(lang, 'authBannerDesc')}
-          </div>
-          <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-            <button
-              type="button"
-              className="btn-chess-secondary"
-              style={{ height: 28, padding: '0 9px', fontSize: 11.5 }}
-              onClick={() => onOpenAuth('login')}
-            >
-              <LogIn size={12} />
-              <span>{t(lang, 'login')}</span>
-            </button>
-            <button
-              type="button"
-              className="btn-chess-primary"
-              style={{ height: 28, padding: '0 9px', fontSize: 11.5 }}
-              onClick={() => onOpenAuth('register')}
-            >
-              <ShieldCheck size={12} />
-              <span>{t(lang, 'register')}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* User Identity + Friend Code Strip */}
-      {user && (
-        <div
-          style={{
-            padding: '9px 12px',
-            background: 'var(--bg-panel-elevated)',
-            borderBottom: '1px solid var(--border-subtle)',
+            flex: 1,
+            overflowY: 'auto',
+            padding: 18,
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
-              title={t(lang, 'profileTitle')}
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 360,
+              background: 'var(--bg-panel-elevated)',
+              border: '1px solid var(--border-strong)',
+              borderRadius: 14,
+              padding: '22px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: 12,
+              boxShadow: '0 14px 36px rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 16,
+                background: 'linear-gradient(135deg, rgba(246, 196, 54, 0.24), rgba(217, 155, 16, 0.08))',
+                border: '1.5px solid var(--accent-green)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--accent-green)',
+              }}
             >
-              <UserAvatarBadge avatar={user.avatar} size={34} rounded={8} onlineDot={user.status} />
-            </button>
-            {user.isRegistered ? (
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ fontSize: 13.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.flag} {user.username}
-                  </span>
-                  <span
-                    className="rank-pill"
-                    style={{
-                      color: getRankTier(user.ratings.rapid, lang).color,
-                      background: getRankTier(user.ratings.rapid, lang).bg,
-                      borderColor: getRankTier(user.ratings.rapid, lang).color,
-                    }}
-                  >
-                    {user.ratings.rapid}
-                  </span>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  @{user.handle} • {getRankTier(user.ratings.rapid, lang).label}
-                </div>
-              </div>
-            ) : (
-              <>
-                <input
-                  type="text"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  maxLength={24}
-                  style={{
-                    flex: 1,
-                    height: 30,
-                    background: 'var(--bg-input)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 5,
-                    padding: '0 8px',
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                  }}
-                />
-                <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700 }}>
-                  #{user.tag}
-                </span>
-                <button
-                  type="button"
-                  className="btn-chess-secondary"
-                  style={{ height: 30, padding: '0 9px', fontSize: 11.5 }}
-                  onClick={() => {
-                    if (nameInput.trim()) onUpdateProfile(nameInput.trim());
-                  }}
-                >
-                  {t(lang, 'saveProfile')}
-                </button>
-              </>
-            )}
-          </div>
+              <Lock size={26} />
+            </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-muted)' }}>{t(lang, 'friendCode')}:</span>
-              <code
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: 'var(--text-primary)' }}>
+                {t(lang, 'onlineLoginGateTitle')}
+              </h3>
+              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.48, color: 'var(--text-secondary)' }}>
+                {t(lang, 'onlineLoginGateDesc')}
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 11px',
+                borderRadius: 999,
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: 11.5,
+                fontWeight: 700,
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span
                 style={{
-                  background: 'var(--bg-input)',
-                  color: 'var(--accent-green)',
-                  padding: '2px 7px',
-                  borderRadius: 4,
-                  fontWeight: 800,
-                  fontSize: 12.5,
-                  letterSpacing: '0.06em',
-                  border: '1px solid var(--border-subtle)',
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: connectionState === 'connected' ? '#22c55e' : '#f59e0b',
                 }}
+              />
+              <span>{t(lang, 'onlineCount', { n: onlinePlayers.length })}</span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', marginTop: 2 }}>
+              <button
+                type="button"
+                className="btn-chess-primary"
+                style={{ width: '100%', height: 40, fontSize: 13.5 }}
+                onClick={() => onOpenAuth('login')}
               >
-                {user.friendCode}
-              </code>
+                <LogIn size={16} />
+                <span>{t(lang, 'login')}</span>
+              </button>
               <button
                 type="button"
                 className="btn-chess-secondary"
-                style={{ height: 24, padding: '0 7px', fontSize: 11 }}
-                onClick={() => copyText(user.friendCode, 'fc')}
-                title={t(lang, 'friendCode')}
+                style={{ width: '100%', height: 38, fontSize: 13 }}
+                onClick={() => onOpenAuth('register')}
               >
-                {copiedKey === 'fc' ? <Check size={12} color="var(--accent-green)" /> : <Copy size={12} />}
+                <ShieldCheck size={15} />
+                <span>{t(lang, 'register')}</span>
               </button>
             </div>
 
-            <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
-              {t(lang, 'onlineCount', { n: onlinePlayers.length })}
-            </span>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+              {t(lang, 'onlineLoginGateHint')}
+            </div>
           </div>
         </div>
-      )}
+      ) : (
+        <>
+          {/* User Identity + Friend Code Strip */}
+          {user && (
+            <div
+              style={{
+                padding: '9px 12px',
+                background: 'var(--bg-panel-elevated)',
+                borderBottom: '1px solid var(--border-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
+                  title={t(lang, 'profileTitle')}
+                >
+                  <UserAvatarBadge avatar={user.avatar} size={34} rounded={8} onlineDot={user.status} />
+                </button>
+                {user.isRegistered ? (
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 13.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {user.flag} {user.username}
+                      </span>
+                      {user.isAdmin && (
+                        <span
+                          style={{
+                            background: 'linear-gradient(135deg, #f6c436, #d99b10)',
+                            color: '#111318',
+                            fontSize: 9.5,
+                            fontWeight: 900,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Crown size={10} />
+                          {t(lang, 'adminBadge')}
+                        </span>
+                      )}
+                      <span
+                        className="rank-pill"
+                        style={{
+                          color: getRankTier(user.ratings.rapid, lang).color,
+                          background: getRankTier(user.ratings.rapid, lang).bg,
+                          borderColor: getRankTier(user.ratings.rapid, lang).color,
+                        }}
+                      >
+                        {user.ratings.rapid}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                      @{user.handle} • {getRankTier(user.ratings.rapid, lang).label}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      maxLength={24}
+                      style={{
+                        flex: 1,
+                        height: 30,
+                        background: 'var(--bg-input)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 5,
+                        padding: '0 8px',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                      }}
+                    />
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                      #{user.tag}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-chess-secondary"
+                      style={{ height: 30, padding: '0 9px', fontSize: 11.5 }}
+                      onClick={() => {
+                        if (nameInput.trim()) onUpdateProfile(nameInput.trim());
+                      }}
+                    >
+                      {t(lang, 'saveProfile')}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>{t(lang, 'friendCode')}:</span>
+                  <code
+                    style={{
+                      background: 'var(--bg-input)',
+                      color: 'var(--accent-green)',
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                      fontWeight: 800,
+                      fontSize: 12.5,
+                      letterSpacing: '0.06em',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    {user.friendCode}
+                  </code>
+                  <button
+                    type="button"
+                    className="btn-chess-secondary"
+                    style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                    onClick={() => copyText(user.friendCode, 'fc')}
+                    title={t(lang, 'friendCode')}
+                  >
+                    {copiedKey === 'fc' ? <Check size={12} color="var(--accent-green)" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {t(lang, 'onlineCount', { n: onlinePlayers.length })}
+                </span>
+              </div>
+            </div>
+          )}
 
       {/* Sub-tabs */}
       <div
@@ -1181,6 +1270,21 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
                         <span style={{ fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {p.flag} {p.username} ({p.ratings.rapid})
                         </span>
+                        {p.isAdmin && (
+                          <span
+                            style={{
+                              background: 'linear-gradient(135deg, #f6c436, #d99b10)',
+                              color: '#111318',
+                              fontSize: 9,
+                              fontWeight: 900,
+                              padding: '1px 5px',
+                              borderRadius: 999,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {t(lang, 'adminBadge')}
+                          </span>
+                        )}
                       </button>
                       <div style={{ display: 'flex', gap: 5 }}>
                         {!isFr ? (
@@ -1710,6 +1814,8 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

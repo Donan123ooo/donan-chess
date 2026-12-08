@@ -492,26 +492,29 @@ export function App() {
 
         // Sync registered/online user profile & Elo cleanly to local profile
         if (ev.user) {
+          const authUser = ev.user;
           setProfile((prev) => ({
             ...prev,
-            username: ev.user.isRegistered ? ev.user.username : prev.username,
-            flag: ev.user.flag || prev.flag,
-            bio: ev.user.bio ?? prev.bio,
-            avatar: ev.user.avatar ?? prev.avatar,
-            winStreak: ev.user.winStreak ?? prev.winStreak,
-            bestWinStreak: ev.user.bestWinStreak ?? prev.bestWinStreak,
+            username: authUser.isRegistered ? authUser.username : prev.username,
+            flag: authUser.flag || prev.flag,
+            bio: authUser.bio ?? prev.bio,
+            avatar: authUser.avatar ?? prev.avatar,
+            winStreak: authUser.winStreak ?? prev.winStreak,
+            bestWinStreak: authUser.bestWinStreak ?? prev.bestWinStreak,
             ratings: {
               ...prev.ratings,
-              bullet: ev.user.ratings.bullet,
-              blitz: ev.user.ratings.blitz,
-              rapid: ev.user.ratings.rapid,
+              bullet: authUser.ratings.bullet,
+              blitz: authUser.ratings.blitz,
+              rapid: authUser.ratings.rapid,
             },
           }));
-          void refreshFullProfile(ev.user.id);
+          void refreshFullProfile(authUser.id);
+        } else {
+          setFullOnlineProfile(null);
         }
 
         if (ev.type === 'auth_ok') {
-          if (ev.activeMatch) {
+          if (ev.activeMatch && ev.user) {
             const m = ev.activeMatch;
             const myColor: PieceColor = m.white.id === ev.user.id ? 'w' : 'b';
             setOnlineMatch(m);
@@ -528,9 +531,13 @@ export function App() {
             setOnlineOpponentOffline(false);
           }
           if (pendingJoinCodeRef.current) {
-            const code = pendingJoinCodeRef.current;
-            pendingJoinCodeRef.current = null;
-            onlineClient.joinRoom(code);
+            if (ev.user?.isRegistered) {
+              const code = pendingJoinCodeRef.current;
+              pendingJoinCodeRef.current = null;
+              onlineClient.joinRoom(code);
+            } else {
+              setMode('online');
+            }
           }
         }
       } else if (ev.type === 'lobby_update') {
@@ -2790,7 +2797,19 @@ export function App() {
               }}
               onLogout={async () => {
                 await onlineClient.logout();
+                setOnlineUser(null);
                 setFullOnlineProfile(null);
+              }}
+              onAdminResetAccounts={async () => {
+                if (!window.confirm(t(lang, 'adminResetConfirm'))) return;
+                try {
+                  await onlineClient.adminResetAccounts();
+                  showToastNotice(t(lang, 'adminResetDone'));
+                  void refreshFullProfile();
+                  void refreshLeaderboard(leaderboardCategory);
+                } catch {
+                  showToastNotice(t(lang, 'err_request_failed'));
+                }
               }}
               onSaveProfileEdit={async (payload: {
                 username: string;

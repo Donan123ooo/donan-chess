@@ -216,6 +216,48 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     }, 150);
   }
 
+  function ensureAdminAccount() {
+    const existing = Object.values(db.users).find(
+      (u) => u.handle && u.handle.toLowerCase() === 'admin',
+    );
+    if (existing) {
+      hydrateUserShape(existing);
+      if (!existing.isAdmin) {
+        existing.isAdmin = true;
+        scheduleSave();
+      }
+      return existing;
+    }
+    const initialRatings = { bullet: 1500, blitz: 1500, rapid: 1500 };
+    const adminUser = {
+      id: 'u_admin',
+      handle: 'admin',
+      passwordHash: hashPassword('admin'),
+      isAdmin: true,
+      username: 'Admin Donan',
+      tag: '0001',
+      friendCode: 'ADMIN1',
+      flag: '🇻🇳',
+      avatar: { emoji: '👑', bg: 'linear-gradient(135deg, #f6c436 0%, #b8880e 100%)' },
+      bio: 'Quản trị viên hệ thống Donan Chess',
+      ratings: initialRatings,
+      stats: defaultStatsForRatings(initialRatings),
+      ratingHistory: [],
+      recentMatches: [],
+      winStreak: 0,
+      bestWinStreak: 0,
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      createdAt: new Date().toISOString(),
+    };
+    db.users[adminUser.id] = adminUser;
+    scheduleSave();
+    return adminUser;
+  }
+
+  ensureAdminAccount();
+
   /** @type {Map<string, Set<import('ws').WebSocket>>} */
   const connections = new Map();
   /** @type {Map<string, any>} */
@@ -242,6 +284,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       id: user.id,
       handle: user.handle || undefined,
       isRegistered: Boolean(user.handle && user.passwordHash),
+      isAdmin: Boolean(user.isAdmin || (user.handle && user.handle.toLowerCase() === 'admin')),
       username: user.username,
       tag: user.tag,
       friendCode: user.friendCode,
@@ -259,7 +302,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
 
   function computeCategoryRank(userId, category) {
     const eligible = Object.values(db.users)
-      .filter((u) => Boolean(u.handle && u.passwordHash) || (u.stats?.[category]?.games || 0) > 0 || u.id === userId)
+      .filter((u) => Boolean(u.handle && u.passwordHash))
       .sort((a, b) => (b.ratings?.[category] ?? 1000) - (a.ratings?.[category] ?? 1000));
     const idx = eligible.findIndex((u) => u.id === userId);
     return idx >= 0 ? idx + 1 : undefined;
@@ -359,7 +402,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       const set = connections.get(uid);
       if (!set || set.size === 0) continue;
       const u = db.users[uid];
-      if (u) list.push(toUserSummary(u));
+      if (u && u.handle && u.passwordHash) list.push(toUserSummary(u));
     }
     return list;
   }
@@ -1063,17 +1106,60 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       return;
     }
 
+    if (urlPath === '/api/admin/reset-accounts' && req.method === 'POST') {
+      const auth = getAuthFromReq(req);
+      if (!auth || !(auth.user.isAdmin || (auth.user.handle && auth.user.handle.toLowerCase() === 'admin'))) {
+        sendJson(res, 403, { ok: false, code: 'forbidden' });
+        return;
+      }
+      const adminId = auth.user.id;
+      for (const uid of Object.keys(db.users)) {
+        if (uid !== adminId) {
+          delete db.users[uid];
+        }
+      }
+      for (const [tok, sess] of Object.entries(db.sessions)) {
+        if (!sess || sess.userId !== adminId) {
+          delete db.sessions[tok];
+        }
+      }
+      auth.user.friends = [];
+      auth.user.incomingRequests = [];
+      auth.user.outgoingRequests = [];
+      rooms.clear();
+      challenges.clear();
+      matchQueue.clear();
+      for (const [uid, set] of connections.entries()) {
+        if (uid !== adminId) {
+          for (const sock of set) {
+            sendToSocket(sock, {
+              type: 'auth_ok',
+              user: null,
+              friends: [],
+              incomingRequests: [],
+              outgoingRequests: [],
+              onlinePlayers: getOnlinePlayersList(),
+              openRooms: [],
+              activeMatch: null,
+            });
+          }
+          connections.delete(uid);
+        }
+      }
+      ensureAdminAccount();
+      scheduleSave();
+      pushSocialUpdate(adminId);
+      broadcastLobbyUpdate();
+      sendJson(res, 200, { ok: true, remainingUsers: Object.keys(db.users).length });
+      return;
+    }
+
     if (urlPath === '/api/leaderboard' && req.method === 'GET') {
       const catParam = parsedUrl.searchParams.get('category') || 'rapid';
       const cat = catParam === 'bullet' || catParam === 'blitz' ? catParam : 'rapid';
       const entries = Object.values(db.users)
         .map((u) => hydrateUserShape(u))
-        .filter(
-          (u) =>
-            Boolean(u.handle && u.passwordHash) ||
-            (u.stats?.[cat]?.games || 0) > 0 ||
-            getUserStatus(u.id) !== 'offline',
-        )
+        .filter((u) => Boolean(u.handle && u.passwordHash))
         .sort((a, b) => {
           const rDiff = (b.ratings?.[cat] ?? 1000) - (a.ratings?.[cat] ?? 1000);
           if (rDiff !== 0) return rDiff;
@@ -1163,7 +1249,32 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       }
 
       if (type === 'auth') {
-        const user = ensureUser(msg);
+        const sess = msg.token ? db.sessions[msg.token] : null;
+        const candidate = sess ? db.users[sess.userId] : null;
+        const user = candidate && candidate.handle && candidate.passwordHash ? hydrateUserShape(candidate) : null;
+
+        if (!user) {
+          if (authedUserId) {
+            connections.get(authedUserId)?.delete(ws);
+            if (connections.get(authedUserId)?.size === 0) {
+              connections.delete(authedUserId);
+            }
+            authedUserId = null;
+          }
+          sendToSocket(ws, {
+            type: 'auth_ok',
+            user: null,
+            friends: [],
+            incomingRequests: [],
+            outgoingRequests: [],
+            onlinePlayers: getOnlinePlayersList(),
+            openRooms: getOpenRoomsList(),
+            activeMatch: null,
+          });
+          broadcastLobbyUpdate();
+          return;
+        }
+
         if (authedUserId && authedUserId !== user.id) {
           connections.get(authedUserId)?.delete(ws);
         }
@@ -1227,12 +1338,11 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         return;
       }
 
-      if (!authedUserId || !db.users[authedUserId]) {
-        sendToSocket(ws, { type: 'error', message: 'Not authenticated' });
+      const me = authedUserId ? db.users[authedUserId] : null;
+      if (!me || !me.handle || !me.passwordHash) {
+        sendToSocket(ws, { type: 'toast_error', code: 'login_required' });
         return;
       }
-
-      const me = db.users[authedUserId];
 
       if (type === 'update_profile') {
         if (msg.username && String(msg.username).trim()) {
@@ -1264,6 +1374,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         const matches = Object.values(db.users)
           .filter((u) => {
             if (u.id === me.id) return false;
+            if (!u.handle || !u.passwordHash) return false;
             if (!q) return getUserStatus(u.id) !== 'offline';
             return (
               u.friendCode.toLowerCase().includes(q) ||

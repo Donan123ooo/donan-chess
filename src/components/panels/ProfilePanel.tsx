@@ -55,6 +55,7 @@ interface ProfilePanelProps {
   onRefreshProfile: () => void;
   onOpenAuth: (tab: 'login' | 'register') => void;
   onLogout: () => Promise<void>;
+  onAdminResetAccounts?: () => Promise<void>;
   onSaveProfileEdit: (payload: {
     username: string;
     flag: string;
@@ -175,6 +176,7 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
   onRefreshProfile,
   onOpenAuth,
   onLogout,
+  onAdminResetAccounts,
   onSaveProfileEdit,
   onInspectPlayer,
   onCloseInspected,
@@ -336,6 +338,24 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
                       <span style={{ fontSize: 16, fontWeight: 800 }}>
                         {activeFlag} {activeName}
                       </span>
+                      {activeUser?.isAdmin && (
+                        <span
+                          style={{
+                            background: 'linear-gradient(135deg, #f6c436, #d99b10)',
+                            color: '#111318',
+                            fontSize: 10,
+                            fontWeight: 900,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                          }}
+                        >
+                          <Crown size={11} />
+                          {t(lang, 'adminBadge')}
+                        </span>
+                      )}
                       <span
                         className="rank-pill"
                         style={{ color: rapidTier.color, background: rapidTier.bg, borderColor: rapidTier.color }}
@@ -377,15 +397,34 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
                   )}
 
                   {activeUser?.isRegistered ? (
-                    <button
-                      type="button"
-                      className="btn-chess-secondary"
-                      style={{ height: 30, padding: '0 10px', fontSize: 12 }}
-                      onClick={onLogout}
-                    >
-                      <LogOut size={13} />
-                      <span>{t(lang, 'logout')}</span>
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {activeUser.isAdmin && onAdminResetAccounts && (
+                        <button
+                          type="button"
+                          className="btn-chess-secondary"
+                          style={{
+                            height: 30,
+                            padding: '0 10px',
+                            fontSize: 11.5,
+                            borderColor: 'rgba(239, 68, 68, 0.5)',
+                            color: '#fca5a5',
+                          }}
+                          onClick={onAdminResetAccounts}
+                        >
+                          <RefreshCw size={12} />
+                          <span>{t(lang, 'adminResetBtn')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-chess-secondary"
+                        style={{ height: 30, padding: '0 10px', fontSize: 12 }}
+                        onClick={onLogout}
+                      >
+                        <LogOut size={13} />
+                        <span>{t(lang, 'logout')}</span>
+                      </button>
+                    </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button
@@ -659,8 +698,25 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({
                         </span>
                         <UserAvatarBadge avatar={entry.user.avatar} size={32} rounded={7} onlineDot={entry.user.status} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {entry.user.flag} {entry.user.username}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                            <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {entry.user.flag} {entry.user.username}
+                            </span>
+                            {entry.user.isAdmin && (
+                              <span
+                                style={{
+                                  background: 'linear-gradient(135deg, #f6c436, #d99b10)',
+                                  color: '#111318',
+                                  fontSize: 9,
+                                  fontWeight: 900,
+                                  padding: '1px 5px',
+                                  borderRadius: 999,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {t(lang, 'adminBadge')}
+                              </span>
+                            )}
                           </div>
                           <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                             <span style={{ color: tier.color, fontWeight: 700 }}>{tier.label}</span> • {entry.games}{' '}

@@ -794,8 +794,117 @@ body,
   z-index: 6;
 }
 
+@keyframes pieceCinematicIn {
+  0% {
+    transform: translate(var(--dx, 0%), var(--dy, 0%)) scale(1);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  }
+  42% {
+    transform: translate(calc(var(--dx, 0%) * 0.42), calc(var(--dy, 0%) * 0.42 - calc(var(--arc-lift, 6px) * 1.6)))
+      scale(calc(var(--arc-scale, 1.08) * 1.04));
+    filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.55));
+  }
+  82% {
+    transform: translate(0%, 0%) scale(1.03);
+    filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.38));
+  }
+  100% {
+    transform: translate(0%, 0%) scale(1);
+    filter: none;
+  }
+}
+
+@keyframes pieceBounceIn {
+  0% {
+    transform: translate(var(--dx, 0%), var(--dy, 0%)) scale(1);
+  }
+  58% {
+    transform: translate(0%, 2%) scale(1.13, 0.87);
+  }
+  78% {
+    transform: translate(0%, -8%) scale(0.94, 1.08);
+  }
+  91% {
+    transform: translate(0%, 1%) scale(1.03, 0.98);
+  }
+  100% {
+    transform: translate(0%, 0%) scale(1);
+  }
+}
+
+@keyframes pieceWarpIn {
+  0% {
+    opacity: 0.25;
+    transform: translate(var(--dx, 0%), var(--dy, 0%)) scale(0.65);
+    filter: blur(4px) brightness(1.85) drop-shadow(0 0 12px rgba(246, 196, 54, 0.9));
+  }
+  48% {
+    opacity: 0.88;
+    transform: translate(calc(var(--dx, 0%) * 0.14), calc(var(--dy, 0%) * 0.14)) scale(1.18);
+    filter: blur(1px) brightness(1.45) drop-shadow(0 0 14px rgba(56, 248, 255, 0.9));
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0%, 0%) scale(1);
+    filter: none;
+  }
+}
+
+@keyframes moveLandRing {
+  0% {
+    transform: scale(0.32);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+@keyframes captureSparkBurst {
+  0% {
+    transform: scale(0.4) rotate(0deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.38) rotate(32deg);
+    opacity: 0;
+  }
+}
+
 .piece-slide-anim {
   animation: pieceSlideIn var(--anim-ms, 240ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.piece-cinematic-anim {
+  animation: pieceCinematicIn var(--anim-ms, 380ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.piece-bouncy-anim {
+  animation: pieceBounceIn var(--anim-ms, 360ms) cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.piece-warp-anim {
+  animation: pieceWarpIn var(--anim-ms, 280ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.move-land-ring-fx {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 2.5px solid rgba(246, 196, 54, 0.78);
+  pointer-events: none;
+  z-index: 3;
+  animation: moveLandRing 360ms ease-out forwards;
+}
+
+.move-land-ring-fx.is-warp {
+  border-color: rgba(56, 248, 255, 0.92);
+  box-shadow: 0 0 12px rgba(56, 248, 255, 0.55);
+}
+
+.move-land-ring-fx.is-bouncy {
+  border-color: rgba(129, 182, 76, 0.85);
 }
 
 .piece-promo-anim {
@@ -827,6 +936,21 @@ body,
   pointer-events: none;
   z-index: 5;
   animation: captureRingBurst 340ms ease-out forwards;
+}
+
+.capture-spark-fx {
+  position: absolute;
+  inset: 8%;
+  pointer-events: none;
+  z-index: 5;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(246, 196, 54, 0.55) 0%,
+    rgba(239, 68, 68, 0.35) 38%,
+    transparent 70%
+  );
+  animation: captureSparkBurst 360ms ease-out forwards;
 }
 
 .check-pulse-ring {

@@ -316,8 +316,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             />
             {!collapsed && (
               <div className="sidebar-label" style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {onlineUser.username}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {onlineUser.username}
+                  </span>
+                  {onlineUser.isAdmin && (
+                    <span
+                      style={{
+                        background: 'linear-gradient(135deg, #f6c436, #d99b10)',
+                        color: '#111318',
+                        fontSize: 9,
+                        fontWeight: 900,
+                        padding: '1px 5px',
+                        borderRadius: 999,
+                        letterSpacing: '0.04em',
+                        flexShrink: 0,
+                      }}
+                    >
+                      ADMIN
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: 10.5, color: 'var(--accent-green)', fontWeight: 800 }}>
                   {onlineUser.ratings.rapid} Elo

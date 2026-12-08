@@ -40,7 +40,7 @@ export interface ServerInfoResponse {
 export type ServerEvent =
   | {
       type: 'auth_ok';
-      user: OnlineUserSummary;
+      user: OnlineUserSummary | null;
       friends: OnlineUserSummary[];
       incomingRequests: IncomingFriendRequest[];
       outgoingRequests: OutgoingFriendRequest[];
@@ -835,6 +835,12 @@ class OnlineClient {
     } catch {
       return false;
     }
+  }
+
+  public async adminResetAccounts(): Promise<{ ok: boolean; remainingUsers?: number }> {
+    return this.apiRequest<{ ok: boolean; remainingUsers?: number }>('/api/admin/reset-accounts', {
+      method: 'POST',
+    });
   }
 
   // ---- Real-time WebSocket Actions ----

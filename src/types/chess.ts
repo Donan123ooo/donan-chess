@@ -35,9 +35,17 @@ export type BoardThemeId =
   | 'coral-sunset'
   | 'liquid-glass';
 
-export type PieceStyle = 'neo' | 'classic' | 'minimal';
+export type PieceStyle =
+  | 'neo'
+  | 'classic'
+  | 'minimal'
+  | 'royal'
+  | 'neon'
+  | 'wood'
+  | 'crystal'
+  | 'pixel';
 export type CoordMode = 'inside' | 'outside' | 'none';
-export type AnimationStyle = 'snappy' | 'smooth' | 'cinematic' | 'off';
+export type AnimationStyle = 'snappy' | 'smooth' | 'cinematic' | 'bouncy' | 'warp' | 'off';
 export type LiquidGlassIntensity = 'subtle' | 'vivid';
 export type Language = 'vi' | 'en';
 
@@ -350,6 +358,7 @@ export interface OnlineUserSummary {
   id: string;
   handle?: string;
   isRegistered?: boolean;
+  isAdmin?: boolean;
   username: string;
   tag: string;
   friendCode: string;

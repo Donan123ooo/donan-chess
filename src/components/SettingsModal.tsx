@@ -462,8 +462,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
               <Sparkles size={14} color="var(--accent-green)" />
               <span>{t(lang, 'animationStyle')}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-              {(['snappy', 'smooth', 'cinematic', 'off'] as AnimationStyle[]).map((anim) => {
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              {(['snappy', 'smooth', 'cinematic', 'bouncy', 'warp', 'off'] as AnimationStyle[]).map((anim) => {
                 const active = settings.animationStyle === anim;
                 return (
                   <button
@@ -493,8 +493,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
               {t(lang, 'pieceStyle')}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {(['neo', 'classic', 'minimal'] as PieceStyle[]).map((st) => {
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 8 }}>
+              {(['neo', 'classic', 'minimal', 'royal', 'neon', 'wood', 'crystal', 'pixel'] as PieceStyle[]).map((st) => {
                 const active = settings.pieceStyle === st;
                 return (
                   <button

@@ -78,7 +78,9 @@ const BADGE_STYLE: Record<MoveClassification, { text: string; bg: string; fg: st
 const ANIM_DURATION_MS: Record<AnimationStyle, number> = {
   snappy: 140,
   smooth: 240,
-  cinematic: 360,
+  cinematic: 380,
+  bouncy: 360,
+  warp: 280,
   off: 0,
 };
 
@@ -738,7 +740,16 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     '--arc-lift': isKnight ? '14px' : '4px',
                     '--anim-ms': `${animDurationMs}ms`,
                   } as React.CSSProperties;
-                  animClass = activeMoveAnim.isPromo && isMainDest ? 'piece-promo-anim' : 'piece-slide-anim';
+                  animClass =
+                    activeMoveAnim.isPromo && isMainDest
+                      ? 'piece-promo-anim'
+                      : animationStyle === 'bouncy'
+                        ? 'piece-bouncy-anim'
+                        : animationStyle === 'warp'
+                          ? 'piece-warp-anim'
+                          : animationStyle === 'cinematic'
+                            ? 'piece-cinematic-anim'
+                            : 'piece-slide-anim';
                   animKey = `${activeMoveAnim.key}-${sq}`;
                 }
               }
@@ -820,6 +831,18 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     </>
                   )}
 
+                  {/* Transient landing wave for cinematic / bouncy / warp moves */}
+                  {activeMoveAnim &&
+                    activeMoveAnim.to === sq &&
+                    (animationStyle === 'cinematic' ||
+                      animationStyle === 'bouncy' ||
+                      animationStyle === 'warp') && (
+                      <div
+                        key={`land-${activeMoveAnim.key}`}
+                        className={`move-land-ring-fx is-${animationStyle}`}
+                      />
+                    )}
+
                   {/* Transient capture ghost + radial impact ring */}
                   {captureFx && captureFx.square === sq && (
                     <>
@@ -831,6 +854,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                         />
                       </div>
                       <div key={`ring-${captureFx.key}`} className="capture-ring-fx" />
+                      <div key={`spark-${captureFx.key}`} className="capture-spark-fx" />
                     </>
                   )}
 

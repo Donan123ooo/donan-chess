@@ -76,8 +76,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMsg(t(lang, 'err_invalid_handle'));
       return;
     }
-    if (password.length < 6) {
+    if (tab === 'register' && password.length < 6) {
       setErrorMsg(t(lang, 'err_weak_password'));
+      return;
+    }
+    if (tab === 'login' && password.length < 1) {
+      setErrorMsg(t(lang, 'err_invalid_credentials'));
       return;
     }
 
@@ -418,7 +422,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
                 required
-                minLength={6}
+                minLength={tab === 'login' ? 1 : 6}
                 style={{
                   width: '100%',
                   height: 38,
