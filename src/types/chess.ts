@@ -7,6 +7,7 @@ export type BotChallengeMode = 'challenge' | 'friendly';
 export type ColorChoice = 'w' | 'b' | 'random';
 
 export type AppThemeId =
+  | 'checkmate-navy'
   | 'chessigma-dark'
   | 'classic-dark'
   | 'midnight-blue'
@@ -20,6 +21,7 @@ export type AppThemeId =
   | 'liquid-glass-light';
 
 export type BoardThemeId =
+  | 'tivoli'
   | 'chessigma-blue'
   | 'green'
   | 'walnut'

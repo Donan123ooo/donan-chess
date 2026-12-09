@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
+  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -15,10 +16,12 @@ import {
   PanelBottomOpen,
   PanelRightClose,
   PanelRightOpen,
-  Plus,
   RotateCcw,
+  Settings as SettingsIcon,
   Sparkles,
   Undo2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -80,9 +83,7 @@ import { AuthModal } from './components/AuthModal';
 import { ChessBoard, type LastMoveMeta } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
 import { GameOverModal } from './components/GameOverModal';
-import { MobileBottomNav } from './components/MobileBottomNav';
 import { MobileHomeScreen } from './components/MobileHomeScreen';
-import { MobileMoveStrip } from './components/MobileMoveStrip';
 import { OnlineInviteToast } from './components/OnlineInviteToast';
 import { PlayerBar } from './components/PlayerBar';
 import { SettingsModal } from './components/SettingsModal';
@@ -2069,6 +2070,66 @@ export function App() {
       />
 
       <main className="app-main">
+        {/* Checkmate Mobile Subpage Top Header when browsing Online/Bots/Profile/Admin/Archive */}
+        {!mobileBoardFocused && (
+          <div className="mobile-only mobile-cm-subpage-header">
+            <button
+              type="button"
+              onClick={() => setMobileHomeOpen(true)}
+              aria-label={t(lang, 'mobileHomeBtn')}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <ArrowLeft size={21} />
+            </button>
+            <span style={{ fontSize: 17, fontWeight: 800, color: '#ffffff', flex: 1 }}>
+              {t(
+                lang,
+                mode === 'online'
+                  ? 'navOnline'
+                  : mode === 'profile'
+                    ? 'navProfile'
+                    : mode === 'bots'
+                      ? 'navBots'
+                      : mode === 'admin'
+                        ? 'navAdmin'
+                        : mode === 'history'
+                          ? 'navHistory'
+                          : 'navPlay',
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t(lang, 'navSettings')}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '50%',
+                background: 'transparent',
+                border: 'none',
+                color: '#a8d2f8',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <SettingsIcon size={18} />
+            </button>
+          </div>
+        )}
+
         {/* Center Board Stage */}
         <section className="board-stage">
           {settings.showEvalBar && (mode === 'analysis' || mode === 'history') && (
@@ -2121,41 +2182,181 @@ export function App() {
               </div>
             )}
             {mobileBoardFocused && (
-              <MobileMoveStrip
-                moves={
-                  mode === 'online'
-                    ? onlineMoves
-                    : mode === 'analysis'
-                      ? analysisMoves
-                      : gameMoves
-                }
-                viewPly={
-                  mode === 'online'
-                    ? onlineViewPly
-                    : mode === 'analysis'
-                      ? analysisViewPly
-                      : gameViewPly
-                }
-                lang={lang}
-                puzzlePrompt={
-                  mode === 'puzzles'
-                    ? puzzleStatus === 'solved'
-                      ? t(lang, 'puzzleSolved')
-                      : puzzleStatus === 'wrong'
-                        ? t(lang, 'puzzleWrong')
-                        : t(lang, 'findBestMove', {
-                            color: puzzlePlayerColor === 'w' ? t(lang, 'white') : t(lang, 'black'),
-                          })
-                    : null
-                }
-                statusBanner={mode === 'play' ? statusBanner : null}
-                onSelectPly={(ply) => {
-                  if (mode === 'online') setOnlineViewPly(ply);
-                  else if (mode === 'analysis') setAnalysisViewPly(ply);
-                  else if (mode === 'play') setGameViewPly(ply);
-                }}
-                onOpenDrawer={() => setMobileDrawerOpen(true)}
-              />
+              <>
+                {/* Checkmate In-Game Mobile Header */}
+                <div className="mobile-only mobile-cm-game-header">
+                  <button
+                    type="button"
+                    onClick={() => setMobileHomeOpen(true)}
+                    aria-label={t(lang, 'mobileHomeBtn')}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '50%',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#ffffff',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ArrowLeft size={21} />
+                  </button>
+                  <span className="mobile-cm-game-title">
+                    {mode === 'puzzles' ? t(lang, 'navPuzzles') : 'DONAN CHESS!'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(true)}
+                    aria-label={t(lang, 'panel')}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '50%',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#a8d2f8',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <PanelBottomOpen size={19} />
+                  </button>
+                </div>
+
+                {/* Checkmate Move Pill + Circular Restart Row */}
+                {(() => {
+                  const activeMovesList =
+                    mode === 'online'
+                      ? onlineMoves
+                      : mode === 'analysis'
+                        ? analysisMoves
+                        : gameMoves;
+                  const activePlyVal =
+                    mode === 'online'
+                      ? onlineViewPly
+                      : mode === 'analysis'
+                        ? analysisViewPly
+                        : gameViewPly;
+                  const setPlyFn = (p: number) => {
+                    if (mode === 'online') setOnlineViewPly(p);
+                    else if (mode === 'analysis') setAnalysisViewPly(p);
+                    else if (mode === 'play') setGameViewPly(p);
+                  };
+
+                  return (
+                    <div className="mobile-only mobile-cm-move-row">
+                      <div className="mobile-cm-move-pill">
+                        <button
+                          type="button"
+                          className="mobile-cm-pill-btn"
+                          onClick={() =>
+                            setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))
+                          }
+                          aria-label={t(lang, 'soundEffects')}
+                        >
+                          {settings.soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                        </button>
+
+                        <div
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            overflowX: 'auto',
+                            whiteSpace: 'nowrap',
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            scrollbarWidth: 'none',
+                          }}
+                        >
+                          {mode === 'puzzles' ? (
+                            <span style={{ color: '#ffd166' }}>
+                              {puzzleStatus === 'solved'
+                                ? t(lang, 'puzzleSolved')
+                                : puzzleStatus === 'wrong'
+                                  ? t(lang, 'puzzleWrong')
+                                  : t(lang, 'findBestMove', {
+                                      color: puzzlePlayerColor === 'w' ? t(lang, 'white') : t(lang, 'black'),
+                                    })}
+                            </span>
+                          ) : statusBanner && mode === 'play' ? (
+                            <span style={{ color: '#ffd166' }}>{statusBanner}</span>
+                          ) : activeMovesList.length === 0 ? (
+                            <span>{t(lang, 'waitingFirstMove')}</span>
+                          ) : (
+                            activeMovesList.map((mv, idx) => (
+                              <button
+                                key={mv.ply}
+                                type="button"
+                                onClick={() => setPlyFn(mv.ply)}
+                                style={{
+                                  border: 'none',
+                                  borderRadius: 6,
+                                  padding: '2px 5px',
+                                  fontSize: 12,
+                                  fontWeight: activePlyVal === mv.ply ? 800 : 600,
+                                  background:
+                                    activePlyVal === mv.ply ? 'rgba(168,210,248,0.24)' : 'transparent',
+                                  color: activePlyVal === mv.ply ? '#ffffff' : '#cbd5e1',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}
+                                {mv.san}
+                              </button>
+                            ))
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          className="mobile-cm-pill-btn"
+                          disabled={activePlyVal <= 0}
+                          onClick={() => setPlyFn(Math.max(0, activePlyVal - 1))}
+                          aria-label="Previous move"
+                        >
+                          <ChevronLeft size={18} />
+                        </button>
+                        <button
+                          type="button"
+                          className="mobile-cm-pill-btn"
+                          disabled={activePlyVal >= activeMovesList.length}
+                          onClick={() => setPlyFn(Math.min(activeMovesList.length, activePlyVal + 1))}
+                          aria-label="Next move"
+                        >
+                          <ChevronRight size={18} />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="mobile-cm-restart-btn"
+                        aria-label={t(lang, 'newGame')}
+                        onClick={() => {
+                          if (mode === 'puzzles') {
+                            loadPuzzle(puzzleIndex);
+                          } else if (mode === 'analysis') {
+                            setAnalysisOrientation((o) => (o === 'w' ? 'b' : 'w'));
+                          } else if (mode === 'online') {
+                            setOnlineOrientation((o) => (o === 'w' ? 'b' : 'w'));
+                          } else {
+                            launchGame(activeSubMode, activeBot?.id, activeChallengeMode);
+                          }
+                        }}
+                      >
+                        <RotateCcw size={18} />
+                      </button>
+                    </div>
+                  );
+                })()}
+              </>
             )}
 
             <PlayerBar
@@ -2176,7 +2377,7 @@ export function App() {
               onDismissQuote={() => setBotQuote(null)}
             />
 
-            <div style={{ position: 'relative' }}>
+            <div className="board-stage-slot" style={{ position: 'relative' }}>
               <ChessBoard
                 fen={activeDisplayFen}
                 orientation={boardFlippedOrientation}
@@ -2290,6 +2491,7 @@ export function App() {
             </div>
 
             <PlayerBar
+              className="mobile-cm-player-card"
               name={bottomMeta.name}
               rating={bottomMeta.rating}
               flag={bottomMeta.flag}
@@ -2305,308 +2507,183 @@ export function App() {
               isThinking={bottomMeta.isBot && botThinking}
               quote={bottomMeta.isBot ? botQuote : null}
               onDismissQuote={() => setBotQuote(null)}
-            />
-
-            {/* Sticky Mobile Action Bar right below board */}
-            {mobileBoardFocused && (
-              <div className="mobile-only mobile-action-bar">
-                {mode === 'play' && (
-                  <>
-                    {canTakebackMode && (
-                      <button
-                        type="button"
-                        className="mobile-action-btn"
-                        disabled={takebackDisabled || gameMoves.length === 0}
-                        onClick={handleTakeback}
-                      >
-                        <Undo2 size={15} />
-                        <span>{t(lang, 'takeback')}</span>
-                      </button>
-                    )}
-                    {isGameActive && canTakebackMode && (
-                      <button
-                        type="button"
-                        className="mobile-action-btn"
-                        disabled={hintLoading}
-                        onClick={handleRequestHint}
-                      >
-                        {hintLoading ? (
-                          <Loader2 size={15} className="animate-spin" color="#ffd166" />
-                        ) : (
-                          <Lightbulb size={15} color="#ffd166" />
-                        )}
-                        <span>{t(lang, 'hint')}</span>
-                      </button>
-                    )}
-                    {isGameActive ? (
-                      <button
-                        type="button"
-                        className="mobile-action-btn"
-                        style={{
-                          background: confirmResign ? '#b83232' : undefined,
-                          color: confirmResign ? '#ffffff' : undefined,
-                        }}
-                        onClick={() => {
-                          if (!confirmResign) {
-                            setConfirmResign(true);
-                            return;
-                          }
-                          const winner: GameResultStatus =
-                            activeSubMode === 'local'
-                              ? liveTurn === 'w'
-                                ? '0-1'
-                                : '1-0'
-                              : playerColor === 'w'
-                                ? '0-1'
-                                : '1-0';
-                          finishGame(winner, 'resignation', gameMoves);
-                        }}
-                      >
-                        <Flag size={15} />
-                        <span>{confirmResign ? t(lang, 'confirmResign') : t(lang, 'resign')}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="mobile-action-btn is-primary"
-                        onClick={() => {
-                          botEpochRef.current += 1;
-                          if (botTimerRef.current !== null) {
-                            window.clearTimeout(botTimerRef.current);
-                            botTimerRef.current = null;
-                          }
-                          engineClient.cancelAll();
-                          setBotThinking(false);
-                          setIsGameActive(false);
-                          isGameActiveRef.current = false;
-                          setHasGameStarted(false);
-                          setGameOverModal(null);
-                        }}
-                      >
-                        <Plus size={15} />
-                        <span>{t(lang, 'newGame')}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={gameViewPly <= 0}
-                      onClick={() => setGameViewPly(Math.max(0, gameViewPly - 1))}
-                      aria-label="Previous move"
-                    >
-                      <ChevronLeft size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={gameViewPly >= gameMoves.length}
-                      onClick={() => setGameViewPly(Math.min(gameMoves.length, gameViewPly + 1))}
-                      aria-label="Next move"
-                    >
-                      <ChevronRight size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      onClick={() => setBoardOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-                      aria-label={t(lang, 'flipBoard')}
-                    >
-                      <RotateCcw size={15} />
-                    </button>
-                  </>
-                )}
-
-                {mode === 'online' && onlineMatch && (
-                  <>
-                    {onlineMatch.status === 'active' && (
+              rightActions={
+                mobileBoardFocused ? (
+                  <div className="mobile-only mobile-cm-inline-actions">
+                    {mode === 'play' && (
                       <>
+                        {canTakebackMode && (
+                          <button
+                            type="button"
+                            className="mobile-cm-mini-btn"
+                            disabled={takebackDisabled || gameMoves.length === 0}
+                            onClick={handleTakeback}
+                            title={t(lang, 'takeback')}
+                          >
+                            <Undo2 size={14} />
+                          </button>
+                        )}
+                        {isGameActive && canTakebackMode && (
+                          <button
+                            type="button"
+                            className="mobile-cm-mini-btn"
+                            disabled={hintLoading}
+                            onClick={handleRequestHint}
+                            title={t(lang, 'hint')}
+                          >
+                            {hintLoading ? (
+                              <Loader2 size={14} className="animate-spin" color="#ffd166" />
+                            ) : (
+                              <Lightbulb size={14} color="#ffd166" />
+                            )}
+                          </button>
+                        )}
+                        {isGameActive && (
+                          <button
+                            type="button"
+                            className="mobile-cm-mini-btn"
+                            style={{
+                              background: confirmResign ? '#b83232' : undefined,
+                              color: confirmResign ? '#ffffff' : undefined,
+                            }}
+                            onClick={() => {
+                              if (!confirmResign) {
+                                setConfirmResign(true);
+                                return;
+                              }
+                              const winner: GameResultStatus =
+                                activeSubMode === 'local'
+                                  ? liveTurn === 'w'
+                                    ? '0-1'
+                                    : '1-0'
+                                  : playerColor === 'w'
+                                    ? '0-1'
+                                    : '1-0';
+                              finishGame(winner, 'resignation', gameMoves);
+                            }}
+                            title={t(lang, 'resign')}
+                          >
+                            <Flag size={14} />
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {mode === 'online' && onlineMatch && (
+                      <>
+                        {onlineMatch.status === 'active' && (
+                          <>
+                            <button
+                              type="button"
+                              className="mobile-cm-mini-btn"
+                              onClick={() => onlineClient.offerDraw(onlineMatch.roomId)}
+                              title={t(lang, 'offerDraw')}
+                            >
+                              <Handshake size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="mobile-cm-mini-btn"
+                              style={{
+                                background: onlineConfirmResign ? '#b83232' : undefined,
+                                color: onlineConfirmResign ? '#ffffff' : undefined,
+                              }}
+                              onClick={() => {
+                                if (!onlineConfirmResign) {
+                                  setOnlineConfirmResign(true);
+                                  return;
+                                }
+                                onlineClient.resign(onlineMatch.roomId);
+                                setOnlineConfirmResign(false);
+                              }}
+                              title={t(lang, 'resign')}
+                            >
+                              <Flag size={14} />
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
-                          className="mobile-action-btn"
-                          onClick={() => onlineClient.offerDraw(onlineMatch.roomId)}
+                          className="mobile-cm-mini-btn"
+                          onClick={() => setMobileDrawerOpen(true)}
+                          title={t(lang, 'chatShort')}
                         >
-                          <Handshake size={15} />
-                          <span>{t(lang, 'offerDraw')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="mobile-action-btn"
-                          style={{
-                            background: onlineConfirmResign ? '#b83232' : undefined,
-                            color: onlineConfirmResign ? '#ffffff' : undefined,
-                          }}
-                          onClick={() => {
-                            if (!onlineConfirmResign) {
-                              setOnlineConfirmResign(true);
-                              return;
-                            }
-                            onlineClient.resign(onlineMatch.roomId);
-                            setOnlineConfirmResign(false);
-                          }}
-                        >
-                          <Flag size={15} />
-                          <span>{onlineConfirmResign ? t(lang, 'confirmResign') : t(lang, 'resign')}</span>
+                          <MessageSquare size={14} />
                         </button>
                       </>
                     )}
-                    <button
-                      type="button"
-                      className="mobile-action-btn"
-                      onClick={() => setMobileDrawerOpen(true)}
-                    >
-                      <MessageSquare size={15} />
-                      <span>{t(lang, 'chatShort')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={onlineViewPly <= 0}
-                      onClick={() => setOnlineViewPly(Math.max(0, onlineViewPly - 1))}
-                      aria-label="Previous move"
-                    >
-                      <ChevronLeft size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={onlineViewPly >= onlineMoves.length}
-                      onClick={() => setOnlineViewPly(Math.min(onlineMoves.length, onlineViewPly + 1))}
-                      aria-label="Next move"
-                    >
-                      <ChevronRight size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      onClick={() => setOnlineOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-                      aria-label={t(lang, 'flipBoard')}
-                    >
-                      <RotateCcw size={15} />
-                    </button>
-                  </>
-                )}
 
-                {mode === 'puzzles' && (
-                  <>
-                    <button
-                      type="button"
-                      className="mobile-action-btn"
-                      disabled={puzzleStatus === 'solved' || puzzleStatus === 'revealed'}
-                      onClick={() => {
-                        const nextUci = PUZZLES[puzzleIndex].solution[puzzleStep];
-                        if (!nextUci) return;
-                        const { from, to } = parseUci(nextUci);
-                        if (!puzzleHintSquare) setPuzzleHintSquare(from);
-                        else setPuzzleHintArrow({ from, to });
-                        setPuzzleAttemptClean(false);
-                      }}
-                    >
-                      <Lightbulb size={15} color="#ffd166" />
-                      <span>{t(lang, 'hint')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn"
-                      disabled={puzzleStatus === 'solved' || puzzleStatus === 'revealed'}
-                      onClick={() => {
-                        const nextUci = PUZZLES[puzzleIndex].solution[puzzleStep];
-                        if (nextUci) {
-                          const { from, to } = parseUci(nextUci);
-                          setPuzzleHintArrow({ from, to });
-                        }
-                        setPuzzleStatus('revealed');
-                        setPuzzleAttemptClean(false);
-                      }}
-                    >
-                      <Eye size={15} />
-                      <span>{t(lang, 'showSolution')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn"
-                      onClick={() => loadPuzzle(puzzleIndex)}
-                    >
-                      <RotateCcw size={15} />
-                      <span>{t(lang, 'retryPuzzle')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`mobile-action-btn ${
-                        puzzleStatus === 'solved' || puzzleStatus === 'revealed' ? 'is-primary' : ''
-                      }`}
-                      onClick={() => loadPuzzle((puzzleIndex + 1) % PUZZLES.length)}
-                    >
-                      <ChevronRight size={16} />
-                      <span>{t(lang, 'nextPuzzle')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      onClick={() => setMobileDrawerOpen(true)}
-                      aria-label={t(lang, 'panel')}
-                    >
-                      <PanelBottomOpen size={15} />
-                    </button>
-                  </>
-                )}
+                    {mode === 'puzzles' && (
+                      <>
+                        <button
+                          type="button"
+                          className="mobile-cm-mini-btn"
+                          disabled={puzzleStatus === 'solved' || puzzleStatus === 'revealed'}
+                          onClick={() => {
+                            const nextUci = PUZZLES[puzzleIndex].solution[puzzleStep];
+                            if (!nextUci) return;
+                            const { from, to } = parseUci(nextUci);
+                            if (!puzzleHintSquare) setPuzzleHintSquare(from);
+                            else setPuzzleHintArrow({ from, to });
+                            setPuzzleAttemptClean(false);
+                          }}
+                          title={t(lang, 'hint')}
+                        >
+                          <Lightbulb size={14} color="#ffd166" />
+                        </button>
+                        <button
+                          type="button"
+                          className="mobile-cm-mini-btn"
+                          disabled={puzzleStatus === 'solved' || puzzleStatus === 'revealed'}
+                          onClick={() => {
+                            const nextUci = PUZZLES[puzzleIndex].solution[puzzleStep];
+                            if (nextUci) {
+                              const { from, to } = parseUci(nextUci);
+                              setPuzzleHintArrow({ from, to });
+                            }
+                            setPuzzleStatus('revealed');
+                            setPuzzleAttemptClean(false);
+                          }}
+                          title={t(lang, 'showSolution')}
+                        >
+                          <Eye size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="mobile-cm-mini-btn"
+                          onClick={() => loadPuzzle((puzzleIndex + 1) % PUZZLES.length)}
+                          title={t(lang, 'nextPuzzle')}
+                        >
+                          <ChevronRight size={15} />
+                        </button>
+                      </>
+                    )}
 
-                {mode === 'analysis' && (
-                  <>
-                    <button
-                      type="button"
-                      className={`mobile-action-btn ${engineEnabled ? 'is-primary' : ''}`}
-                      onClick={() => setEngineEnabled((v) => !v)}
-                    >
-                      <Cpu size={15} />
-                      <span>Engine</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn"
-                      disabled={analysisMoves.length === 0 || Boolean(reviewProgress)}
-                      onClick={() => runGameReview(analysisStartFen, analysisMoves, reviewingGameId)}
-                    >
-                      <Sparkles size={15} color="#ffd166" />
-                      <span>{t(lang, 'reviewShort')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={analysisViewPly <= 0}
-                      onClick={() => setAnalysisViewPly(Math.max(0, analysisViewPly - 1))}
-                      aria-label="Previous move"
-                    >
-                      <ChevronLeft size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      disabled={analysisViewPly >= analysisMoves.length}
-                      onClick={() => setAnalysisViewPly(Math.min(analysisMoves.length, analysisViewPly + 1))}
-                      aria-label="Next move"
-                    >
-                      <ChevronRight size={17} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      onClick={() => setAnalysisOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-                      aria-label={t(lang, 'flipBoard')}
-                    >
-                      <RotateCcw size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-action-btn is-icon"
-                      onClick={() => setMobileDrawerOpen(true)}
-                      aria-label={t(lang, 'details')}
-                    >
-                      <PanelBottomOpen size={15} />
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                    {mode === 'analysis' && (
+                      <>
+                        <button
+                          type="button"
+                          className="mobile-cm-mini-btn"
+                          onClick={() => setEngineEnabled((v) => !v)}
+                          title="Engine"
+                        >
+                          <Cpu size={14} color={engineEnabled ? '#a8d2f8' : undefined} />
+                        </button>
+                        <button
+                          type="button"
+                          className="mobile-cm-mini-btn"
+                          disabled={analysisMoves.length === 0 || Boolean(reviewProgress)}
+                          onClick={() => runGameReview(analysisStartFen, analysisMoves, reviewingGameId)}
+                          title={t(lang, 'reviewShort')}
+                        >
+                          <Sparkles size={14} color="#ffd166" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
           </div>
         </section>
 
@@ -3143,21 +3220,24 @@ export function App() {
         </aside>
       </main>
 
-      <MobileBottomNav
-        mode={mode}
-        lang={lang}
-        onlineBadgeCount={incomingChallenges.length + incomingFriendReqs.length}
-        onSelectMode={(m) => {
-          setMode(m);
-          setMobileDrawerOpen(false);
-          setMobileHomeOpen(false);
-        }}
-      />
-
       {settingsOpen && (
         <SettingsModal
           settings={settings}
+          onlineUser={onlineUser}
           onChange={setSettings}
+          onOpenProfile={() => {
+            setMode('profile');
+            setMobileHomeOpen(false);
+          }}
+          onOpenAuth={(tab) => {
+            setAuthInitialTab(tab);
+            setAuthModalOpen(true);
+          }}
+          onLogout={async () => {
+            await onlineClient.logout();
+            setOnlineUser(null);
+            setFullOnlineProfile(null);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}

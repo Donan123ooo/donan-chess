@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, User } from 'lucide-react';
+import { Clock, Cpu, Shield, User } from 'lucide-react';
 import type { BotProfile, PieceColor, PieceStyle, PieceType, UserAvatar } from '../types/chess';
 import { formatClock } from '../utils/chessHelpers';
 import { BotAvatar } from './BotAvatar';
@@ -22,6 +22,8 @@ interface PlayerBarProps {
   isThinking?: boolean;
   quote?: string | null;
   onDismissQuote?: () => void;
+  className?: string;
+  rightActions?: React.ReactNode;
 }
 
 export const PlayerBar: React.FC<PlayerBarProps> = ({
@@ -40,13 +42,15 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   isThinking,
   quote,
   onDismissQuote,
+  className = '',
+  rightActions,
 }) => {
   const isLowTime = clockMs !== null && clockMs > 0 && clockMs < 20_000;
   const capturedPieceColor: PieceColor = color === 'w' ? 'b' : 'w';
 
   return (
     <div
-      className="player-bar"
+      className={`player-bar ${className}`}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -58,14 +62,29 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
       }}
     >
       {/* Left: Avatar + Name + Captured */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-        <div className="player-bar-avatar" style={{ flexShrink: 0, display: 'flex' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+        <div className="player-bar-avatar" style={{ flexShrink: 0, display: 'flex', position: 'relative' }}>
           {isBot && bot ? (
-            <BotAvatar bot={bot} size={38} rounded={6} />
+            <>
+              <span className="desktop-only">
+                <BotAvatar bot={bot} size={38} rounded={6} />
+              </span>
+              <span className="mobile-only mobile-cm-bot-crest">
+                <Cpu size={24} color="#0e2235" />
+              </span>
+            </>
           ) : avatar ? (
-            <UserAvatarBadge avatar={avatar} size={38} rounded={6} />
+            <>
+              <UserAvatarBadge avatar={avatar} size={38} rounded={6} />
+              {flag && (
+                <span className="mobile-only mobile-cm-avatar-flag" aria-hidden="true">
+                  {flag}
+                </span>
+              )}
+            </>
           ) : (
             <div
+              className="mobile-cm-fallback-avatar"
               style={{
                 width: 38,
                 height: 38,
@@ -75,9 +94,15 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                position: 'relative',
               }}
             >
               <User size={20} color={color === 'w' ? 'var(--text-primary)' : 'var(--text-muted)'} />
+              {flag && (
+                <span className="mobile-only mobile-cm-avatar-flag" aria-hidden="true">
+                  {flag}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -97,11 +122,14 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               {name}
             </span>
             {rating !== undefined && (
-              <span style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>
+              <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', fontWeight: 700, flexShrink: 0 }}>
                 ({rating})
               </span>
             )}
-            {flag && <span style={{ fontSize: 13.5, lineHeight: 1, flexShrink: 0 }}>{flag}</span>}
+            {rating !== undefined && !isBot && (
+              <Shield size={13} color="#a8d2f8" className="mobile-only" style={{ flexShrink: 0 }} />
+            )}
+            {flag && <span className="desktop-only" style={{ fontSize: 13.5, lineHeight: 1, flexShrink: 0 }}>{flag}</span>}
             {isThinking && (
               <span
                 style={{
@@ -199,7 +227,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      {/* Right: Chess Clock */}
+      {/* Right: Mobile Quick Controls & Chess Clock */}
+      {rightActions}
       {clockMs !== null && (
         <div
           className="player-bar-clock"

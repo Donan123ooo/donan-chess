@@ -1,6 +1,30 @@
 import type { AppTheme, AppThemeId, BoardTheme, BoardThemeId, TimeControl } from '../types/chess';
 
 export const APP_THEMES: Record<AppThemeId, AppTheme> = {
+  'checkmate-navy': {
+    id: 'checkmate-navy',
+    nameVi: 'Checkmate Xanh Navy',
+    nameEn: 'Checkmate Midnight Navy',
+    isLight: false,
+    bgMain: '#0e1f2f',
+    bgSidebar: '#102538',
+    bgPanel: '#11273b',
+    bgPanelHeader: '#154166',
+    bgPanelElevated: '#173b5c',
+    bgSurface: '#1c466b',
+    bgInput: '#091622',
+    bgHover: '#22527c',
+    borderSubtle: 'rgba(147, 197, 253, 0.14)',
+    borderStrong: 'rgba(147, 197, 253, 0.28)',
+    textPrimary: '#ffffff',
+    textSecondary: '#cbd5e1',
+    textMuted: '#94a3b8',
+    accent: '#a8d2f8',
+    accentHover: '#c4e2fc',
+    accentShadow: '#6ba5db',
+    accentSoft: 'rgba(168, 210, 248, 0.18)',
+    accentText: '#0e2235',
+  },
   'chessigma-dark': {
     id: 'chessigma-dark',
     nameVi: 'Chessigma Vàng Đen',
@@ -260,6 +284,21 @@ export const APP_THEMES: Record<AppThemeId, AppTheme> = {
 };
 
 export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
+  tivoli: {
+    id: 'tivoli',
+    nameVi: 'Tivoli (Đá cổ điển)',
+    nameEn: 'Tivoli Stone',
+    light: '#e7d8bc',
+    dark: '#a88f6c',
+    lastMoveLight: '#e3da7c',
+    lastMoveDark: '#b6a84a',
+    coordLight: '#7a6448',
+    coordDark: '#f2e6cf',
+    textureLight:
+      'radial-gradient(circle at 25% 25%, rgba(255,255,255,0.22) 0%, transparent 55%), linear-gradient(135deg, rgba(160,130,90,0.08) 0%, rgba(255,248,235,0.12) 100%)',
+    textureDark:
+      'radial-gradient(circle at 75% 30%, rgba(255,240,210,0.09) 0%, transparent 55%), linear-gradient(135deg, rgba(60,42,22,0.16) 0%, rgba(120,95,62,0.06) 100%)',
+  },
   'chessigma-blue': {
     id: 'chessigma-blue',
     nameVi: 'Xanh Thép Chessigma',

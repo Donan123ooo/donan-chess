@@ -1,12 +1,37 @@
-import React from 'react';
-import { Droplets, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  BarChart3,
+  Check,
+  Code2,
+  Contrast,
+  Crown,
+  Droplets,
+  FileText,
+  Globe,
+  Grid2x2,
+  Info,
+  Languages,
+  LogIn,
+  LogOut,
+  Music,
+  Share2,
+  Settings as SettingsIcon,
+  Sparkles,
+  Target,
+  User,
+  Zap,
+} from 'lucide-react';
 import type {
   AnimationStyle,
   AppThemeId,
   BoardThemeId,
   CoordMode,
   LiquidGlassIntensity,
+  OnlineUserSummary,
+  PieceColor,
   PieceStyle,
+  PieceType,
   UserSettings,
 } from '../types/chess';
 import { APP_THEMES, BOARD_THEMES } from '../data/themes';
@@ -15,14 +40,49 @@ import { ChessPiece } from './pieces/ChessPiece';
 
 interface SettingsModalProps {
   settings: UserSettings;
+  onlineUser?: OnlineUserSummary | null;
   onChange: (next: UserSettings) => void;
+  onOpenProfile?: () => void;
+  onOpenAuth?: (tab: 'login' | 'register') => void;
+  onLogout?: () => Promise<void>;
   onClose: () => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange, onClose }) => {
+const PREVIEW_ROWS: Array<Array<{ type: PieceType; color: PieceColor }>> = [
+  [
+    { type: 'n', color: 'b' },
+    { type: 'b', color: 'b' },
+    { type: 'r', color: 'b' },
+    { type: 'q', color: 'b' },
+    { type: 'k', color: 'b' },
+  ],
+  Array.from({ length: 5 }, () => ({ type: 'p' as PieceType, color: 'b' as PieceColor })),
+  Array.from({ length: 5 }, () => ({ type: 'p' as PieceType, color: 'w' as PieceColor })),
+  [
+    { type: 'n', color: 'w' },
+    { type: 'b', color: 'w' },
+    { type: 'r', color: 'w' },
+    { type: 'q', color: 'w' },
+    { type: 'k', color: 'w' },
+  ],
+];
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  settings,
+  onlineUser,
+  onChange,
+  onOpenProfile,
+  onOpenAuth,
+  onLogout,
+  onClose,
+}) => {
   const lang = settings.language;
-  const activeAppTheme = APP_THEMES[settings.appTheme] ?? APP_THEMES['classic-dark'];
+  const activeAppTheme = APP_THEMES[settings.appTheme] ?? APP_THEMES['checkmate-navy'];
+  const previewBoardTheme = BOARD_THEMES[settings.boardTheme] ?? BOARD_THEMES.tivoli;
   const isGlassOn = Boolean(settings.liquidGlass || activeAppTheme.isGlass);
+
+  const [themeExpanded, setThemeExpanded] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   const update = <K extends keyof UserSettings>(key: K, val: UserSettings[K]) => {
     onChange({ ...settings, [key]: val });
@@ -33,7 +93,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
       onChange({
         ...settings,
         liquidGlass: false,
-        appTheme: activeAppTheme.isGlass ? 'classic-dark' : settings.appTheme,
+        appTheme: activeAppTheme.isGlass ? 'checkmate-navy' : settings.appTheme,
       });
     } else {
       onChange({
@@ -43,11 +103,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
     }
   };
 
+  const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
+    <div
+      style={{
+        fontSize: 13.5,
+        fontWeight: 800,
+        color: '#a8d2f8',
+        paddingBottom: 6,
+        marginTop: 4,
+        borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
+      }}
+    >
+      {title}
+    </div>
+  );
+
   const ToggleRow: React.FC<{
+    icon: React.ReactNode;
     label: string;
     checked: boolean;
+    hint?: boolean;
     onToggle: (v: boolean) => void;
-  }> = ({ label, checked, onToggle }) => (
+  }> = ({ icon, label, checked, hint, onToggle }) => (
     <div
       role="button"
       tabIndex={0}
@@ -62,21 +139,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '7px 0',
+        gap: 12,
+        padding: '10px 2px',
         cursor: 'pointer',
-        fontSize: 13.5,
-        fontWeight: 600,
-        color: 'var(--text-primary)',
+        color: '#ffffff',
       }}
     >
-      <span>{label}</span>
-      <span className={`cm-switch ${checked ? 'is-on' : ''}`} aria-checked={checked}>
-        <span className="cm-switch-thumb" />
-      </span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
+        <span style={{ color: '#a8d2f8', display: 'flex', flexShrink: 0 }}>{icon}</span>
+        <span
+          style={{
+            fontSize: 14.5,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {label}
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        {hint && <Info size={16} color="#94a3b8" />}
+        <span className={`cm-switch ${checked ? 'is-on' : ''}`} aria-checked={checked}>
+          <span className="cm-switch-thumb" />
+        </span>
+      </div>
     </div>
   );
 
-  const previewBoardTheme = BOARD_THEMES[settings.boardTheme] ?? BOARD_THEMES['chessigma-blue'];
+  const PIECE_STYLES: PieceStyle[] = ['neo', 'classic', 'minimal', 'royal', 'neon', 'wood', 'crystal', 'pixel'];
+  const ANIM_STYLES: AnimationStyle[] = ['snappy', 'smooth', 'cinematic', 'bouncy', 'warp', 'off'];
 
   return (
     <div
@@ -84,8 +177,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0,0,0,0.68)',
-        backdropFilter: 'blur(3px)',
+        backgroundColor: 'rgba(4, 10, 18, 0.78)',
+        backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -99,633 +192,623 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: 520,
-          maxHeight: '90vh',
-          background: 'var(--bg-panel)',
-          color: 'var(--text-primary)',
-          borderRadius: 10,
+          maxWidth: 500,
+          maxHeight: '92dvh',
+          background: '#0e1f2f',
+          color: '#ffffff',
+          borderRadius: 14,
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          border: '1px solid var(--border-strong)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.65)',
+          border: '1px solid rgba(147, 197, 253, 0.2)',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)',
         }}
       >
+        {/* Checkmate Settings Header */}
         <div
           style={{
-            padding: '14px 18px',
-            background: 'var(--bg-panel-header)',
-            borderBottom: '1px solid var(--border-subtle)',
+            height: 54,
+            padding: '0 14px',
+            background: '#154166',
+            borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            gap: 10,
+            flexShrink: 0,
           }}
         >
-          <span style={{ fontSize: 17, fontWeight: 800 }}>{t(lang, 'settingsTitle')}</span>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t(lang, 'close')}
             style={{
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
               background: 'transparent',
               border: 'none',
-              color: 'var(--text-muted)',
+              color: '#ffffff',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               cursor: 'pointer',
-              padding: 4,
             }}
           >
-            <X size={20} />
+            <ArrowLeft size={21} />
           </button>
+          <SettingsIcon size={19} color="#a8d2f8" />
+          <span style={{ fontSize: 18, fontWeight: 800, flex: 1 }}>{t(lang, 'navSettings')}</span>
         </div>
 
+        {/* Scrollable Content */}
         <div
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: 18,
+            padding: '14px 16px 26px',
             display: 'flex',
             flexDirection: 'column',
-            gap: 18,
+            gap: 12,
           }}
         >
-          {/* iPhone / iOS Liquid Glass Customization Card */}
-          <div
-            style={{
-              background: isGlassOn
-                ? 'linear-gradient(135deg, rgba(10, 132, 255, 0.16), rgba(99, 102, 241, 0.12))'
-                : 'var(--bg-panel-elevated)',
-              borderRadius: 14,
-              padding: '12px 14px',
-              border: isGlassOn
-                ? '1.5px solid var(--accent-green)'
-                : '1px solid var(--border-subtle)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              boxShadow: isGlassOn ? '0 6px 20px rgba(10, 132, 255, 0.16)' : undefined,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, flex: 1 }}>
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 9,
-                    background: isGlassOn ? 'var(--accent-green)' : 'var(--bg-surface)',
-                    color: isGlassOn ? '#ffffff' : 'var(--accent-green)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Droplets size={17} />
-                </div>
-                <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)' }}>
-                    {t(lang, 'liquidGlassTitle')}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.35, marginTop: 2 }}>
-                    {t(lang, 'liquidGlassDesc')}
-                  </div>
+          {/* SECTION 1: GENERAL (Chung) */}
+          <SectionHeading title={t(lang, 'settingsGeneral')} />
+
+          {/* Theme Row (Tap to expand themes + Liquid Glass) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setThemeExpanded((v) => !v)}
+              style={{
+                width: '100%',
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                padding: '8px 2px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              <Contrast size={20} color="#a8d2f8" style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'appTheme')}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>
+                  {lang === 'vi' ? activeAppTheme.nameVi : activeAppTheme.nameEn}
+                  {isGlassOn ? ' • Liquid Glass' : ''}
                 </div>
               </div>
+            </button>
 
-              {/* iOS Pill Switch */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isGlassOn}
-                aria-label={t(lang, 'liquidGlassToggle')}
-                onClick={toggleLiquidGlass}
+            {themeExpanded && (
+              <div
                 style={{
-                  width: 48,
-                  height: 28,
-                  borderRadius: 999,
-                  border: '1px solid var(--border-strong)',
-                  padding: 3,
-                  background: isGlassOn ? '#34c759' : 'var(--bg-surface)',
-                  cursor: 'pointer',
+                  marginTop: 6,
+                  marginBottom: 6,
+                  padding: 10,
+                  borderRadius: 12,
+                  background: '#132c44',
+                  border: '1px solid rgba(147, 197, 253, 0.18)',
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: isGlassOn ? 'flex-end' : 'flex-start',
-                  transition: 'background-color 0.2s ease',
-                  flexShrink: 0,
+                  flexDirection: 'column',
+                  gap: 10,
                 }}
               >
-                <span
-                  style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    background: '#ffffff',
-                    boxShadow: '0 2px 5px rgba(0,0,0,0.32)',
-                  }}
-                />
-              </button>
-            </div>
-
-            {/* 3 Quick iOS Liquid Glass Presets */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...settings,
-                    liquidGlass: false,
-                    appTheme: activeAppTheme.isGlass ? 'classic-dark' : settings.appTheme,
-                  })
-                }
-                style={{
-                  height: 32,
-                  borderRadius: 9,
-                  background: !isGlassOn ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                  border: !isGlassOn ? '1.5px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {t(lang, 'glassPresetOff')}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...settings,
-                    liquidGlass: true,
-                    appTheme: 'liquid-glass-dark',
-                  })
-                }
-                style={{
-                  height: 32,
-                  borderRadius: 9,
-                  background:
-                    isGlassOn && settings.appTheme === 'liquid-glass-dark'
-                      ? 'var(--accent-soft)'
-                      : 'var(--bg-surface)',
-                  border:
-                    isGlassOn && settings.appTheme === 'liquid-glass-dark'
-                      ? '1.5px solid var(--accent-green)'
-                      : '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {t(lang, 'glassPresetDark')}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange({
-                    ...settings,
-                    liquidGlass: true,
-                    appTheme: 'liquid-glass-light',
-                  })
-                }
-                style={{
-                  height: 32,
-                  borderRadius: 9,
-                  background:
-                    isGlassOn && settings.appTheme === 'liquid-glass-light'
-                      ? 'var(--accent-soft)'
-                      : 'var(--bg-surface)',
-                  border:
-                    isGlassOn && settings.appTheme === 'liquid-glass-light'
-                      ? '1.5px solid var(--accent-green)'
-                      : '1px solid var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {t(lang, 'glassPresetLight')}
-              </button>
-            </div>
-
-            {isGlassOn && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                  {t(lang, 'liquidGlassIntensity')}
-                </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(['subtle', 'vivid'] as LiquidGlassIntensity[]).map((level) => {
-                    const active = (settings.liquidGlassIntensity || 'vivid') === level;
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+                  {(Object.keys(APP_THEMES) as AppThemeId[]).map((id) => {
+                    const th = APP_THEMES[id];
+                    const active = settings.appTheme === id;
                     return (
                       <button
-                        key={level}
+                        key={id}
                         type="button"
-                        onClick={() => update('liquidGlassIntensity', level)}
+                        onClick={() =>
+                          onChange({
+                            ...settings,
+                            appTheme: id,
+                            liquidGlass: th.isGlass ? true : settings.liquidGlass,
+                          })
+                        }
                         style={{
-                          height: 26,
-                          padding: '0 10px',
-                          borderRadius: 999,
-                          background: active ? 'var(--accent-green)' : 'var(--bg-surface)',
-                          border: active ? '1px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                          color: active ? '#ffffff' : 'var(--text-primary)',
-                          fontSize: 11,
+                          padding: '6px 8px',
+                          borderRadius: 8,
+                          background: active ? '#22527c' : '#0f2336',
+                          border: active ? '1.5px solid #a8d2f8' : '1px solid rgba(147, 197, 253, 0.14)',
+                          color: '#ffffff',
+                          fontSize: 11.5,
                           fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
                           cursor: 'pointer',
+                          textAlign: 'left',
                         }}
                       >
-                        {t(lang, `glass_${level}`)}
+                        <span
+                          style={{
+                            width: 14,
+                            height: 14,
+                            borderRadius: 4,
+                            background: th.bgMain,
+                            border: `2px solid ${th.accent}`,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {lang === 'vi' ? th.nameVi : th.nameEn}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+
+                <div
+                  style={{
+                    paddingTop: 8,
+                    borderTop: '1px solid rgba(147, 197, 253, 0.14)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Droplets size={14} color="#a8d2f8" />
+                    {t(lang, 'liquidGlassToggle')}
+                  </span>
+                  <button
+                    type="button"
+                    className={`cm-switch ${isGlassOn ? 'is-on' : ''}`}
+                    onClick={toggleLiquidGlass}
+                  >
+                    <span className="cm-switch-thumb" />
+                  </button>
+                </div>
+
+                {isGlassOn && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {(['subtle', 'vivid'] as LiquidGlassIntensity[]).map((modeId) => {
+                      const active = (settings.liquidGlassIntensity || 'vivid') === modeId;
+                      return (
+                        <button
+                          key={modeId}
+                          type="button"
+                          onClick={() => update('liquidGlassIntensity', modeId)}
+                          style={{
+                            height: 28,
+                            borderRadius: 7,
+                            background: active ? '#22527c' : '#0f2336',
+                            border: active ? '1px solid #a8d2f8' : '1px solid rgba(147, 197, 253, 0.14)',
+                            color: '#ffffff',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {t(lang, `glass_${modeId}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* App UI Themes (10 Themes) */}
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'appTheme')}
+          {/* Language Row */}
+          <button
+            type="button"
+            onClick={() => update('language', lang === 'vi' ? 'en' : 'vi')}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              color: '#ffffff',
+              padding: '8px 2px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              textAlign: 'left',
+              cursor: 'pointer',
+            }}
+          >
+            <Languages size={20} color="#a8d2f8" style={{ flexShrink: 0 }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'languageLabel')}</div>
+              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>
+                {lang === 'vi' ? 'Tiếng Việt (nhấn để đổi English)' : 'English (tap for Tiếng Việt)'}
+              </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {(Object.keys(APP_THEMES) as AppThemeId[]).map((id) => {
-                const th = APP_THEMES[id];
-                const active = settings.appTheme === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => update('appTheme', id)}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: 8,
-                      background: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      border: active ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 9,
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      textAlign: 'left',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 30,
-                        height: 22,
-                        borderRadius: 5,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        border: '1px solid var(--border-strong)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <div style={{ width: '35%', background: th.bgSidebar }} />
-                      <div style={{ width: '40%', background: th.bgMain }} />
-                      <div style={{ width: '25%', background: th.accent }} />
-                    </div>
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                      {lang === 'vi' ? th.nameVi : th.nameEn}
-                    </span>
-                    {th.isGlass && (
-                      <Droplets size={13} color="var(--accent-green)" style={{ flexShrink: 0 }} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          </button>
 
-          {/* Board Themes (12 Themes) */}
+          {/* Sound Toggle + Volume Slider */}
           <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'boardTheme')}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-              {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
-                const th = BOARD_THEMES[id];
-                const active = settings.boardTheme === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => update('boardTheme', id)}
-                    style={{
-                      padding: 7,
-                      borderRadius: 7,
-                      background: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      border: active ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 4,
-                        overflow: 'hidden',
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gridTemplateRows: '1fr 1fr',
-                        flexShrink: 0,
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div style={{ background: th.light }} />
-                      <div style={{ background: th.dark }} />
-                      <div style={{ background: th.dark }} />
-                      <div style={{ background: th.light }} />
-                    </div>
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                      {lang === 'vi' ? th.nameVi : th.nameEn}
-                    </span>
-                    {id === 'liquid-glass' && (
-                      <Droplets size={12} color="var(--accent-green)" style={{ flexShrink: 0 }} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Live 6-Piece Horizontal Board Preview Strip */}
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'boardPiecesPreview')}
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(6, 1fr)',
-                borderRadius: 10,
-                overflow: 'hidden',
-                border: '1px solid var(--border-strong)',
-              }}
-            >
-              {(['k', 'q', 'r', 'b', 'n', 'p'] as const).map((pt, idx) => (
-                <div
-                  key={pt}
-                  style={{
-                    aspectRatio: '1',
-                    background: idx % 2 === 0 ? previewBoardTheme.light : previewBoardTheme.dark,
-                    padding: '10%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <ChessPiece
-                    type={pt}
-                    color={idx < 3 ? 'b' : 'w'}
-                    style={settings.pieceStyle}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Animation Style */}
-          <div>
-            <div
-              style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                color: 'var(--text-secondary)',
-                marginBottom: 8,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <Sparkles size={14} color="var(--accent-green)" />
-              <span>{t(lang, 'animationStyle')}</span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-              {(['snappy', 'smooth', 'cinematic', 'bouncy', 'warp', 'off'] as AnimationStyle[]).map((anim) => {
-                const active = settings.animationStyle === anim;
-                return (
-                  <button
-                    key={anim}
-                    type="button"
-                    onClick={() => update('animationStyle', anim)}
-                    style={{
-                      height: 34,
-                      borderRadius: 6,
-                      background: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      border: active ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {t(lang, `anim_${anim}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Piece Style */}
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'pieceStyle')}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))', gap: 8 }}>
-              {(['neo', 'classic', 'minimal', 'royal', 'neon', 'wood', 'crystal', 'pixel'] as PieceStyle[]).map((st) => {
-                const active = settings.pieceStyle === st;
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => update('pieceStyle', st)}
-                    style={{
-                      padding: '8px 6px',
-                      borderRadius: 7,
-                      background: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      border: active ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <div style={{ display: 'flex', gap: 2 }}>
-                      <div style={{ width: 28, height: 28 }}>
-                        <ChessPiece type="n" color="w" style={st} />
-                      </div>
-                      <div style={{ width: 28, height: 28 }}>
-                        <ChessPiece type="q" color="b" style={st} />
-                      </div>
-                    </div>
-                    <span>{t(lang, `style_${st}`)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Coordinates */}
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'coordinates')}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {(['inside', 'outside', 'none'] as CoordMode[]).map((cm) => {
-                const active = settings.coordMode === cm;
-                return (
-                  <button
-                    key={cm}
-                    type="button"
-                    onClick={() => update('coordMode', cm)}
-                    style={{
-                      height: 34,
-                      borderRadius: 6,
-                      background: active ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                      border: active ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {t(lang, `coord_${cm}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Sound Controls */}
-          <div style={{ background: 'var(--bg-panel-elevated)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <span style={{ fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                {settings.soundEnabled ? <Volume2 size={16} color="var(--accent-green)" /> : <VolumeX size={16} />}
-                {t(lang, 'soundEffects')}
-              </span>
-              <input
-                type="checkbox"
-                checked={settings.soundEnabled}
-                onChange={(e) => update('soundEnabled', e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: 'var(--accent-green)', cursor: 'pointer' }}
-              />
-            </div>
+            <ToggleRow
+              icon={<Music size={20} />}
+              label={t(lang, 'soundEffects')}
+              checked={settings.soundEnabled}
+              onToggle={(v) => update('soundEnabled', v)}
+            />
             {settings.soundEnabled && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t(lang, 'soundVolume')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 2px 6px 34px' }}>
                 <input
                   type="range"
                   min={0}
                   max={1}
                   step={0.05}
                   value={settings.soundVolume}
-                  onChange={(e) => update('soundVolume', parseFloat(e.target.value))}
-                  style={{ flex: 1, accentColor: 'var(--accent-green)' }}
+                  onChange={(e) => update('soundVolume', Number(e.target.value))}
+                  style={{ flex: 1, accentColor: '#a8d2f8', cursor: 'pointer' }}
                 />
+                <span style={{ fontSize: 11.5, color: '#94a3b8', minWidth: 34, textAlign: 'right' }}>
+                  {Math.round(settings.soundVolume * 100)}%
+                </span>
               </div>
             )}
           </div>
 
-          {/* Gameplay Toggles */}
-          <div style={{ background: 'var(--bg-panel-elevated)', borderRadius: 8, padding: '8px 12px', border: '1px solid var(--border-subtle)' }}>
-            <ToggleRow
-              label={t(lang, 'showLegalMoves')}
-              checked={settings.showLegalMoves}
-              onToggle={(v) => update('showLegalMoves', v)}
-            />
-            <ToggleRow
-              label={t(lang, 'allowPremoves')}
-              checked={settings.allowPremoves}
-              onToggle={(v) => update('allowPremoves', v)}
-            />
-            <ToggleRow
-              label={t(lang, 'autoQueen')}
-              checked={settings.autoQueen}
-              onToggle={(v) => update('autoQueen', v)}
-            />
-            <ToggleRow
-              label={t(lang, 'showEvalBar')}
-              checked={settings.showEvalBar}
-              onToggle={(v) => update('showEvalBar', v)}
-            />
-          </div>
-
-          {/* Language */}
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
-              {t(lang, 'languageLabel')}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {(
-                [
-                  { id: 'vi', label: '🇻🇳 Tiếng Việt' },
-                  { id: 'en', label: '🇺🇸 English' },
-                ] as const
-              ).map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => update('language', l.id)}
-                  style={{
-                    height: 36,
-                    borderRadius: 6,
-                    background: settings.language === l.id ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                    border: settings.language === l.id ? '2px solid var(--accent-green)' : '1px solid var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+          {/* Animation Style Compact Selector */}
           <div
             style={{
-              paddingTop: 6,
-              borderTop: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: 12,
-              color: 'var(--text-muted)',
+              gap: 12,
+              padding: '6px 2px',
             }}
           >
-            <span>Donan Chess v3.0 • Stockfish 19</span>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: 'var(--accent-green)' }}>
-                Privacy
-              </a>
-              <a href="/delete-account" target="_blank" rel="noreferrer" style={{ color: '#f87171' }}>
-                {t(lang, 'deleteAccountLink')}
-              </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <Sparkles size={20} color="#a8d2f8" />
+              <span style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'animationStyle')}</span>
+            </div>
+            <select
+              value={settings.animationStyle}
+              onChange={(e) => update('animationStyle', e.target.value as AnimationStyle)}
+              style={{
+                background: '#153451',
+                color: '#ffffff',
+                border: '1px solid rgba(147, 197, 253, 0.22)',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              {ANIM_STYLES.map((anim) => (
+                <option key={anim} value={anim}>
+                  {t(lang, `anim_${anim}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* SECTION 2: BOARD & PIECES WITH 5x4 LIVE PREVIEW */}
+          <SectionHeading title={t(lang, 'boardPiecesPreview')} />
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, paddingTop: 2 }}>
+            <div>
+              <div style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
+                {t(lang, 'boardSelectLabel')}
+              </div>
+              <select
+                value={settings.boardTheme}
+                onChange={(e) => update('boardTheme', e.target.value as BoardThemeId)}
+                style={{
+                  width: '100%',
+                  height: 38,
+                  background: '#153451',
+                  color: '#ffffff',
+                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  borderRadius: 10,
+                  padding: '0 10px',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                }}
+              >
+                {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((bid) => (
+                  <option key={bid} value={bid}>
+                    {lang === 'vi' ? BOARD_THEMES[bid].nameVi : BOARD_THEMES[bid].nameEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
+                {t(lang, 'pieceSelectLabel')}
+              </div>
+              <select
+                value={settings.pieceStyle}
+                onChange={(e) => update('pieceStyle', e.target.value as PieceStyle)}
+                style={{
+                  width: '100%',
+                  height: 38,
+                  background: '#153451',
+                  color: '#ffffff',
+                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  borderRadius: 10,
+                  padding: '0 10px',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                }}
+              >
+                {PIECE_STYLES.map((st) => (
+                  <option key={st} value={st}>
+                    {t(lang, `style_${st}`)}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
 
-        <div style={{ padding: '12px 18px', background: 'var(--bg-panel-header)', borderTop: '1px solid var(--border-subtle)' }}>
+          {/* 5x4 Live Chessboard & Piece Preview Card */}
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 274,
+              margin: '6px auto 4px',
+              padding: 10,
+              borderRadius: 16,
+              background: '#1b4466',
+              border: '1px solid rgba(147, 197, 253, 0.22)',
+              boxShadow: '0 10px 26px rgba(0, 0, 0, 0.38)',
+            }}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(5, 1fr)',
+                gridTemplateRows: 'repeat(4, 1fr)',
+                borderRadius: 8,
+                overflow: 'hidden',
+              }}
+            >
+              {PREVIEW_ROWS.map((rowPieces, rIdx) =>
+                rowPieces.map((piece, cIdx) => {
+                  const isLight = (rIdx + cIdx) % 2 === 0;
+                  return (
+                    <div
+                      key={`${rIdx}-${cIdx}`}
+                      style={{
+                        aspectRatio: '1',
+                        backgroundColor: isLight ? previewBoardTheme.light : previewBoardTheme.dark,
+                        backgroundImage: isLight
+                          ? previewBoardTheme.textureLight
+                          : previewBoardTheme.textureDark,
+                        padding: '8%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <ChessPiece type={piece.type} color={piece.color} style={settings.pieceStyle} />
+                    </div>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+
+          {/* SECTION 3: GAME OPTIONS (Tùy chọn ván chơi) */}
+          <SectionHeading title={t(lang, 'settingsGameOptions')} />
+
+          <ToggleRow
+            icon={<Target size={20} />}
+            label={t(lang, 'showLegalMoves')}
+            checked={settings.showLegalMoves}
+            onToggle={(v) => update('showLegalMoves', v)}
+          />
+          <ToggleRow
+            icon={<Grid2x2 size={20} />}
+            label={t(lang, 'coordinates')}
+            checked={settings.coordMode !== 'none'}
+            onToggle={(v) => update('coordMode', (v ? 'inside' : 'none') as CoordMode)}
+          />
+          <ToggleRow
+            icon={<Crown size={20} />}
+            label={t(lang, 'autoQueen')}
+            checked={settings.autoQueen}
+            onToggle={(v) => update('autoQueen', v)}
+          />
+          <ToggleRow
+            icon={<Zap size={20} />}
+            label={t(lang, 'allowPremoves')}
+            checked={settings.allowPremoves}
+            hint
+            onToggle={(v) => update('allowPremoves', v)}
+          />
+          <ToggleRow
+            icon={<BarChart3 size={20} />}
+            label={t(lang, 'showEvalBar')}
+            checked={settings.showEvalBar}
+            onToggle={(v) => update('showEvalBar', v)}
+          />
+
+          {/* SECTION 4: ACCOUNT (Tài khoản) */}
+          <SectionHeading title={t(lang, 'settingsAccount')} />
+
+          <div
+            style={{
+              background: '#163653',
+              borderRadius: 14,
+              padding: 12,
+              border: '1px solid rgba(147, 197, 253, 0.16)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            {onlineUser?.isRegistered ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <User size={18} color="#a8d2f8" />
+                    <span style={{ fontWeight: 800, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {onlineUser.flag} {onlineUser.username} (@{onlineUser.handle})
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: '#a8d2f8' }}>
+                    {onlineUser.ratings.rapid}
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      className="cm-primary-sky-btn"
+                      style={{ height: 38, fontSize: 13 }}
+                      onClick={() => {
+                        onClose();
+                        onOpenProfile();
+                      }}
+                    >
+                      {t(lang, 'navProfile')}
+                    </button>
+                  )}
+                  {onLogout && (
+                    <button
+                      type="button"
+                      onClick={() => void onLogout()}
+                      style={{
+                        height: 38,
+                        borderRadius: 12,
+                        border: '1px solid rgba(147, 197, 253, 0.22)',
+                        background: '#10273c',
+                        color: '#ffffff',
+                        fontWeight: 700,
+                        fontSize: 13,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <LogOut size={14} />
+                      <span>{t(lang, 'logout')}</span>
+                    </button>
+                  )}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <a
+                    href="/delete-account"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontSize: 12, color: '#fca5a5', textDecoration: 'none', fontWeight: 600 }}
+                  >
+                    {t(lang, 'deleteAccountLink')}
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <span style={{ fontSize: 13, color: '#cbd5e1' }}>{t(lang, 'guestAccount')}</span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    className="cm-primary-sky-btn"
+                    style={{ width: 'auto', height: 36, padding: '0 14px', fontSize: 13 }}
+                    onClick={() => {
+                      onClose();
+                      onOpenAuth('login');
+                    }}
+                  >
+                    <LogIn size={14} />
+                    <span>{t(lang, 'login')}</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 5: ABOUT (Giới thiệu) */}
+          <SectionHeading title={t(lang, 'settingsAbout')} />
+
           <button
             type="button"
-            className="btn-chess-primary"
-            style={{ width: '100%', height: 40, fontSize: 14 }}
-            onClick={onClose}
+            onClick={() => {
+              navigator.clipboard?.writeText('https://donan-chess-server.onrender.com').catch(() => {});
+              setShareCopied(true);
+              window.setTimeout(() => setShareCopied(false), 1800);
+            }}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              color: '#ffffff',
+              padding: '9px 2px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              cursor: 'pointer',
+              fontSize: 14.5,
+              fontWeight: 600,
+              textAlign: 'left',
+            }}
           >
-            {t(lang, 'close')}
+            {shareCopied ? (
+              <Check size={19} color="#4ade80" />
+            ) : (
+              <Share2 size={19} color="#a8d2f8" />
+            )}
+            <span>{shareCopied ? t(lang, 'copied') : t(lang, 'shareAppBtn')}</span>
           </button>
+
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              color: '#ffffff',
+              textDecoration: 'none',
+              padding: '9px 2px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              fontSize: 14.5,
+              fontWeight: 600,
+            }}
+          >
+            <FileText size={19} color="#a8d2f8" />
+            <span>{t(lang, 'privacyPolicyLabel')}</span>
+          </a>
+
+          <div
+            style={{
+              padding: '9px 2px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+            }}
+          >
+            <Code2 size={19} color="#a8d2f8" />
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'versionLabel')}</div>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>Donan Chess 3.0.20 • Stockfish 19</div>
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'center', paddingTop: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                width: 54,
+                height: 54,
+                borderRadius: '50%',
+                background: 'radial-gradient(circle at 35% 30%, #244f76 0%, #102a42 80%)',
+                border: '2px solid rgba(168, 210, 248, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Globe size={24} color="#a8d2f8" />
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>
+              Copyright © 2026 Donan Chess
+            </div>
+          </div>
         </div>
       </div>
     </div>

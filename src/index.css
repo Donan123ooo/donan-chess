@@ -392,61 +392,12 @@ body,
     overflow: hidden;
   }
 
-  /* Compact 44px Mobile Top Bar */
+  /* Checkmate Mobile replaces legacy Sidebar completely */
   .app-sidebar {
-    width: 100% !important;
-    height: calc(44px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 8px 0;
-    flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--border-subtle);
-    align-items: center;
-    justify-content: space-between;
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-  .app-sidebar > div:first-child {
-    flex-direction: row !important;
-    align-items: center;
-    gap: 4px !important;
-    overflow: visible !important;
-    flex-shrink: 0;
-  }
-  .mobile-brand-fallback {
-    display: inline-block !important;
-    font-size: 12.5px !important;
-    letter-spacing: 0.02em !important;
-  }
-  .sidebar-label,
-  .sidebar-nav-list,
-  .sidebar-resizer,
-  .right-panel-resizer,
-  .right-panel-collapse-btn,
-  .sidebar-collapse-btn {
-    display: none !important;
-  }
-  .sidebar-nav-btn {
-    padding: 5px !important;
-    gap: 5px !important;
-  }
-  .sidebar-bottom {
-    flex-direction: row !important;
-    align-items: center;
-    padding: 0 !important;
-    gap: 1px !important;
-    flex-shrink: 0;
-  }
-  .sidebar-account-pill {
-    padding: 3px 6px !important;
-    margin-bottom: 0 !important;
-    margin-top: 0 !important;
-    border-radius: 9px !important;
-  }
-  .sidebar-free-badge {
     display: none !important;
   }
 
-  /* Main content fills exact space between Top Bar and Bottom Nav */
+  /* Unified Fullscreen Panel View on Mobile */
   .app-main {
     flex: 1;
     min-height: 0;
@@ -456,7 +407,98 @@ body,
     gap: 0;
   }
 
-  /* Lobby / Setup / Bots / Online / History views fill the screen cleanly */
+  .mobile-cm-subpage-header {
+    width: 100%;
+    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 12px 0;
+    background: #154166;
+    border-bottom: 1px solid rgba(147, 197, 253, 0.16);
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .mobile-cm-game-header {
+    width: 100%;
+    height: calc(46px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 12px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .mobile-cm-game-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    text-shadow:
+      0 2px 0 #09131d,
+      0 4px 12px rgba(0, 0, 0, 0.65);
+  }
+
+  .mobile-cm-move-row {
+    width: 100%;
+    padding: 0 12px 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .mobile-cm-move-pill {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    background: #1b466b;
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    border-radius: 14px;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #cbd5e1;
+  }
+
+  .mobile-cm-pill-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mobile-cm-pill-btn:not(:disabled):hover {
+    color: #ffffff;
+  }
+
+  .mobile-cm-pill-btn:disabled {
+    opacity: 0.35;
+  }
+
+  .mobile-cm-restart-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #1b466b;
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Lobby / Setup / Bots / Online / Profile / Admin / History views fill screen cleanly */
   .app-shell.mobile-panel-focused .board-stage {
     display: none !important;
   }
@@ -483,14 +525,14 @@ body,
     min-height: 0;
     height: auto;
     width: 100%;
-    padding: 4px 6px;
-    gap: 5px;
-    justify-content: center;
+    padding: 0;
+    gap: 0;
+    justify-content: flex-start;
     align-items: center;
-    --board-size: min(calc(100vw - 12px), calc(100dvh - 252px), 520px);
+    --board-size: min(100vw, calc(100dvh - 256px), 520px);
   }
   .app-shell.mobile-board-focused .board-stage:has(.eval-bar-wrap) {
-    --board-size: min(calc(100vw - 32px), calc(100dvh - 252px), 520px);
+    --board-size: min(calc(100vw - 16px), calc(100dvh - 256px), 520px);
   }
   .eval-bar-wrap {
     width: 14px !important;
@@ -499,104 +541,98 @@ body,
     font-size: 7px !important;
   }
   .app-shell.mobile-board-focused .board-column {
-    width: var(--board-size);
+    width: 100%;
     max-width: 100%;
     height: 100%;
     justify-content: space-between;
+    align-items: center;
     gap: 4px;
   }
-
-  /* Compact PlayerBar & non-crushing Bot Quote on mobile */
-  .player-bar {
-    min-height: 36px !important;
-    padding: 1px 2px !important;
-    gap: 6px !important;
+  .app-shell.mobile-board-focused .board-stage-slot {
+    width: var(--board-size);
+    max-width: 100%;
   }
-  .player-bar-avatar > *,
-  .player-bar-avatar svg {
-    max-width: 30px;
-    max-height: 30px;
+
+  /* Checkmate Circular Top & Bottom PlayerBars on Mobile */
+  .player-bar {
+    width: 100%;
+    min-height: 52px !important;
+    padding: 6px 14px !important;
+    gap: 8px !important;
   }
   .player-bar-avatar > div {
-    width: 30px !important;
-    height: 30px !important;
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 50% !important;
+  }
+  .mobile-cm-bot-crest {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #a8d2f8;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  .mobile-cm-avatar-flag {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    font-size: 13px;
+    line-height: 1;
   }
   .player-bar-name-row span {
-    font-size: 12.5px !important;
+    font-size: 15px !important;
+  }
+  .mobile-cm-player-card {
+    width: calc(100% - 24px) !important;
+    margin: 4px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #173f62 !important;
+    border: 1px solid rgba(147, 197, 253, 0.16) !important;
+    border-radius: 16px !important;
+    padding: 9px 12px !important;
+  }
+  .mobile-cm-inline-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .mobile-cm-mini-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(147, 197, 253, 0.22);
+    background: rgba(15, 39, 60, 0.65);
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .mobile-cm-mini-btn:disabled {
+    opacity: 0.35;
   }
   .player-bar-clock {
-    min-width: 72px !important;
+    min-width: 70px !important;
     height: 30px !important;
     padding: 0 8px !important;
-    font-size: 15px !important;
+    font-size: 14.5px !important;
+    border-radius: 8px !important;
   }
   .player-bar-quote {
     position: absolute !important;
     top: calc(100% + 4px) !important;
-    left: 4px !important;
-    max-width: calc(100% - 8px) !important;
+    left: 14px !important;
+    max-width: calc(100% - 28px) !important;
     z-index: 35 !important;
     font-size: 11.5px !important;
     padding: 5px 10px !important;
     border: 1px solid rgba(0, 0, 0, 0.14);
   }
 
-  /* Horizontal Move Strip above top PlayerBar */
-  .mobile-move-strip {
-    width: 100%;
-    height: 32px;
-    flex-shrink: 0;
-    background: var(--bg-panel-header);
-    border: 1px solid var(--border-subtle);
-    border-radius: 7px;
-    align-items: center;
-    gap: 4px;
-    overflow: hidden;
-  }
-
-  /* Sticky Game Action Bar below bottom PlayerBar */
-  .mobile-action-bar {
-    width: 100%;
-    height: 40px;
-    flex-shrink: 0;
-    gap: 5px;
-    align-items: center;
-  }
-  .mobile-action-btn {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    padding: 0 6px;
-    border-radius: 7px;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    font-size: 11.5px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .mobile-action-btn.is-icon {
-    flex: 0 0 36px;
-    padding: 0;
-  }
-  .mobile-action-btn.is-primary {
-    background: var(--accent-green);
-    color: var(--accent-text, #ffffff);
-    border-color: var(--accent-green-shadow);
-  }
-  .mobile-action-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  /* Slide-Up Drawer when tapping "Bảng / Chat / Chi tiết" during board play */
+  /* Slide-Up Drawer when tapping Panel/Chat during board play */
   .mobile-drawer-backdrop {
     position: fixed;
     inset: 0;
@@ -630,40 +666,6 @@ body,
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
-  }
-
-  /* Thumb-reachable Fixed Bottom Navigation Bar */
-  .mobile-bottom-nav {
-    width: 100%;
-    height: calc(54px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: var(--bg-sidebar);
-    border-top: 1px solid var(--border-subtle);
-    flex-shrink: 0;
-    align-items: stretch;
-    justify-content: space-around;
-    z-index: 50;
-  }
-  .mobile-bottom-nav-btn {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 4px 2px;
-    cursor: pointer;
-  }
-  .mobile-bottom-nav-label {
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
   }
 }
 
@@ -1133,57 +1135,21 @@ html.liquid-glass .glass-modal-card {
 }
 
 @media (max-width: 960px) {
-  .app-shell.liquid-glass .app-sidebar {
-    margin: 0;
-    height: 44px;
-    border-radius: 0;
-    background-color: var(--bg-sidebar);
-    background-image: var(--glass-sheen);
-    backdrop-filter: blur(22px) saturate(190%);
-    -webkit-backdrop-filter: blur(22px) saturate(190%);
-    box-shadow: inset 0 -1px 0 var(--glass-rim-bottom);
-  }
-
   .app-shell.liquid-glass.mobile-board-focused .board-stage {
-    --board-size: min(calc(100vw - 12px), calc(100dvh - 258px), 520px);
+    --board-size: min(100vw, calc(100dvh - 256px), 520px);
   }
   .app-shell.liquid-glass.mobile-board-focused .board-stage:has(.eval-bar-wrap) {
-    --board-size: min(calc(100vw - 32px), calc(100dvh - 258px), 520px);
+    --board-size: min(calc(100vw - 16px), calc(100dvh - 256px), 520px);
   }
 
-  .app-shell.liquid-glass .mobile-move-strip {
-    border-radius: 14px;
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
-    box-shadow: inset 0 1px 0 var(--glass-rim-top);
-  }
-
-  .app-shell.liquid-glass .mobile-bottom-nav {
-    width: calc(100% - 16px);
-    margin: 2px 8px calc(5px + env(safe-area-inset-bottom, 0px));
-    height: 52px;
-    padding: 4px 5px;
-    border-radius: 26px;
-    border: 1px solid var(--border-strong);
-    background-color: var(--bg-sidebar);
-    background-image: var(--glass-sheen);
-    backdrop-filter: blur(28px) saturate(210%);
-    -webkit-backdrop-filter: blur(28px) saturate(210%);
+  .app-shell.liquid-glass .mobile-cm-move-pill,
+  .app-shell.liquid-glass .mobile-cm-restart-btn,
+  .app-shell.liquid-glass .mobile-cm-player-card {
+    backdrop-filter: blur(22px) saturate(190%);
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
     box-shadow:
-      inset 0 1.5px 0 var(--glass-rim-top),
-      inset 0 -1px 0 var(--glass-rim-bottom),
-      0 10px 28px rgba(0, 0, 0, 0.34);
-  }
-
-  .app-shell.liquid-glass .mobile-bottom-nav-btn {
-    border-top: none !important;
-    border-radius: 20px;
-    transition: background-color 0.2s ease, transform 0.14s ease;
-  }
-
-  .app-shell.liquid-glass .mobile-bottom-nav-btn.is-active {
-    background: var(--glass-dock-active-bg);
-    box-shadow: inset 0 1px 0 var(--glass-rim-top);
+      inset 0 1px 0 var(--glass-rim-top),
+      0 8px 22px rgba(0, 0, 0, 0.34) !important;
   }
 
   .app-shell.liquid-glass.mobile-panel-focused .right-panel {
@@ -1820,6 +1786,24 @@ html.liquid-glass .glass-modal-card {
     border: none !important;
     background: #0c1f30 !important;
   }
+}
+
+/* Shared Checkmate Sky-Blue Primary Button */
+.cm-primary-sky-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(180deg, #b5dafa 0%, #9ecaf5 100%);
+  color: #0e2235;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 /* Sleek Checkmate Pill Toggle Switch (shared PC & Mobile) */
