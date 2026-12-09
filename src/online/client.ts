@@ -77,7 +77,7 @@ export type ServerEvent =
   | { type: 'challenge_declined'; by: OnlineUserSummary }
   | { type: 'room_created'; room: WaitingRoomInfo }
   | { type: 'room_cancelled' }
-  | { type: 'queue_waiting'; timeControlId: string }
+  | { type: 'queue_waiting'; timeControlId: string; isRated?: boolean; waitingCount?: number }
   | { type: 'queue_left' }
   | { type: 'match_started'; match: OnlineMatchState }
   | {
@@ -1008,8 +1008,8 @@ class OnlineClient {
     this.send({ type: 'room_cancel', roomCode });
   }
 
-  public joinQueue(timeControlId: string): void {
-    this.send({ type: 'queue_join', timeControlId });
+  public joinQueue(timeControlId: string, isRated = true): void {
+    this.send({ type: 'queue_join', timeControlId, isRated });
   }
 
   public leaveQueue(): void {

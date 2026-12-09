@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  Clock,
   Copy,
   Crown,
   Globe,
+  Info,
   Link2,
   Loader2,
   Lock,
@@ -83,7 +85,7 @@ interface OnlinePanelProps {
   onCreateRoom: (timeControlId: string, colorChoice: ColorChoice, isPublic: boolean, isRated: boolean) => void;
   onJoinRoom: (code: string) => void;
   onCancelRoom: () => void;
-  onJoinQueue: (timeControlId: string) => void;
+  onJoinQueue: (timeControlId: string, isRated?: boolean) => void;
   onLeaveQueue: () => void;
   onSelectPly: (ply: number) => void;
   onFlipBoard: () => void;
@@ -154,16 +156,8 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
   onRespondRematch,
   onLeaveFinishedMatch,
 }) => {
-  const [tab, setTab] = useState<'friends' | 'rooms' | 'match'>('friends');
-  const [showServerBox, setShowServerBox] = useState(connectionState !== 'connected');
-  const prevConnRef = useRef<ConnectionState>(connectionState);
-  useEffect(() => {
-    if (prevConnRef.current !== connectionState) {
-      if (connectionState === 'connected') setShowServerBox(false);
-      else if (connectionState === 'disconnected') setShowServerBox(true);
-      prevConnRef.current = connectionState;
-    }
-  }, [connectionState]);
+  const [tab, setTab] = useState<'friends' | 'rooms' | 'match'>('rooms');
+  const [showServerBox, setShowServerBox] = useState(false);
   const [serverInput, setServerInput] = useState(serverUrl);
   const [detecting, setDetecting] = useState(false);
   const [tunnelBusy, setTunnelBusy] = useState(false);
@@ -512,56 +506,73 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
         </div>
       )}
 
-      {/* Quick 1-Tap Cross-Network Internet Share Strip when Connected & Collapsed */}
-      {connectionState === 'connected' && !showServerBox && activePublicShareUrl && !activeMatch && (
+      {/* Checkmate Quick Online Matchmaking Card (desktop / panel pre-match entry) */}
+      {!activeMatch && (
         <div
           style={{
-            padding: '6px 12px',
-            background: 'var(--bg-panel-header)',
-            borderBottom: '1px solid var(--border-subtle)',
+            padding: '14px 14px 12px',
+            background: 'linear-gradient(180deg, #132c44 0%, #0f2438 100%)',
+            borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
+            flexDirection: 'column',
+            gap: 10,
           }}
         >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: '#4ade80',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            <Globe size={12} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {activePublicShareUrl.replace(/^https?:\/\//, '')}
-            </span>
-          </span>
+          <div className="cm-select-box">
+            <div className="cm-clock-icon">
+              <Clock size={18} color="#111827" />
+            </div>
+            <select
+              value={roomTimeId}
+              onChange={(e) => setRoomTimeId(e.target.value)}
+              className="cm-select"
+              aria-label={t(lang, 'chooseGameModeTitle')}
+            >
+              {TIME_CONTROLS.filter((tc) => tc.category !== 'unlimited').map((tc) => (
+                <option key={tc.id} value={tc.id}>
+                  {t(lang, tc.category)} {tc.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="cm-hint-row">
+            <Info size={13} />
+            <span>{t(lang, 'timePerPlayerHint')}</span>
+          </div>
+
+          <div className="cm-toggle-card" style={{ padding: '10px 12px' }}>
+            <span style={{ fontSize: 13.5 }}>{t(lang, 'ratedMatchLabel')}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={roomRated}
+              onClick={() => setRoomRated((v) => !v)}
+              className={`cm-switch ${roomRated ? 'is-on' : ''}`}
+            >
+              <span className="cm-switch-thumb" />
+            </button>
+          </div>
+
           <button
             type="button"
-            className="btn-chess-secondary"
-            style={{ height: 24, padding: '0 8px', fontSize: 11, flexShrink: 0 }}
-            onClick={() => copyText(activePublicShareUrl, 'internet-strip')}
+            className="cm-primary-sky-btn"
+            style={{ height: 42, fontSize: 14.5 }}
+            onClick={() => onJoinQueue(roomTimeId, roomRated)}
           >
-            {copiedKey === 'internet-strip' ? <Check size={11} color="#4ade80" /> : <Link2 size={11} />}
-            <span>{copiedKey === 'internet-strip' ? t(lang, 'inviteLinkCopied') : t(lang, 'copyInternetLink')}</span>
+            <Globe size={16} />
+            <span>{t(lang, 'continueBtn')}</span>
           </button>
         </div>
       )}
 
-      {/* Mandatory Login Gate for Online Play */}
+      {/* Login Strip for Social / Rooms when Guest */}
       {!user?.isRegistered && !activeMatch ? (
         <div
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: 18,
+            padding: 16,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -571,92 +582,43 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
           <div
             style={{
               width: '100%',
-              maxWidth: 360,
-              background: 'var(--bg-panel-elevated)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: 14,
-              padding: '22px 18px',
+              background: '#132c44',
+              border: '1px solid rgba(147, 197, 253, 0.2)',
+              borderRadius: 16,
+              padding: '18px 16px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               textAlign: 'center',
-              gap: 12,
-              boxShadow: '0 14px 36px rgba(0, 0, 0, 0.35)',
+              gap: 10,
             }}
           >
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 16,
-                background: 'linear-gradient(135deg, rgba(246, 196, 54, 0.24), rgba(217, 155, 16, 0.08))',
-                border: '1.5px solid var(--accent-green)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--accent-green)',
-              }}
-            >
-              <Lock size={26} />
+            <Lock size={22} color="#a8d2f8" />
+            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#ffffff' }}>
+              {t(lang, 'onlineLoginGateTitle')}
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: 'var(--text-primary)' }}>
-                {t(lang, 'onlineLoginGateTitle')}
-              </h3>
-              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.48, color: 'var(--text-secondary)' }}>
-                {t(lang, 'onlineLoginGateDesc')}
-              </p>
-            </div>
-
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 11px',
-                borderRadius: 999,
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-subtle)',
-                fontSize: 11.5,
-                fontWeight: 700,
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  background: connectionState === 'connected' ? '#22c55e' : '#f59e0b',
-                }}
-              />
-              <span>{t(lang, 'onlineCount', { n: onlinePlayers.length })}</span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', marginTop: 2 }}>
+            <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.45, color: '#cbd5e1' }}>
+              {t(lang, 'onlineLoginGateDesc')}
+            </p>
+            <div style={{ display: 'flex', gap: 8, width: '100%', marginTop: 4 }}>
               <button
                 type="button"
                 className="btn-chess-primary"
-                style={{ width: '100%', height: 40, fontSize: 13.5 }}
+                style={{ flex: 1, height: 36, fontSize: 13 }}
                 onClick={() => onOpenAuth('login')}
               >
-                <LogIn size={16} />
+                <LogIn size={15} />
                 <span>{t(lang, 'login')}</span>
               </button>
               <button
                 type="button"
                 className="btn-chess-secondary"
-                style={{ width: '100%', height: 38, fontSize: 13 }}
+                style={{ flex: 1, height: 36, fontSize: 13 }}
                 onClick={() => onOpenAuth('register')}
               >
-                <ShieldCheck size={15} />
+                <ShieldCheck size={14} />
                 <span>{t(lang, 'register')}</span>
               </button>
-            </div>
-
-            <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-              {t(lang, 'onlineLoginGateHint')}
             </div>
           </div>
         </div>
@@ -1323,43 +1285,14 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
       {/* ROOMS TAB */}
       {tab === 'rooms' && (
         <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {/* Quick Online Matchmaking */}
-          {inQueueTimeId ? (
-            <div
-              style={{
-                background: 'var(--bg-panel-elevated)',
-                borderRadius: 8,
-                padding: 12,
-                border: '1px solid var(--accent-green)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--accent-green)' }}>
-                <Loader2 size={16} className="animate-spin" />
-                <span>{t(lang, 'searchingRealOpponent')}</span>
-              </div>
-              <button
-                type="button"
-                className="btn-chess-secondary"
-                style={{ height: 30, padding: '0 10px', fontSize: 12 }}
-                onClick={onLeaveQueue}
-              >
-                {t(lang, 'cancelSearch')}
-              </button>
-            </div>
-          ) : (
+          {inQueueTimeId && (
             <button
               type="button"
-              className="btn-chess-primary"
-              style={{ width: '100%', height: 42, fontSize: 14 }}
-              disabled={connectionState !== 'connected'}
-              onClick={() => onJoinQueue(roomTimeId)}
+              className="btn-chess-secondary"
+              style={{ width: '100%', height: 38, fontSize: 13 }}
+              onClick={onLeaveQueue}
             >
-              <Globe size={16} />
-              <span>{t(lang, 'quickMatchOnline')} ({TIME_CONTROLS.find((x) => x.id === roomTimeId)?.label})</span>
+              {t(lang, 'cancelSearch')}
             </button>
           )}
 

@@ -451,7 +451,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
               >
                 {TIME_CONTROLS.filter((tc) => tc.category !== 'unlimited').map((tc) => (
                   <option key={tc.id} value={tc.id}>
-                    {tc.label} ({t(lang, tc.category)})
+                    {t(lang, tc.category)} {tc.label}
                   </option>
                 ))}
               </select>
@@ -463,7 +463,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
             </div>
 
             <div className="cm-toggle-card">
-              <span>{t(lang, 'ratedGame')}</span>
+              <span>{t(lang, 'ratedMatchLabel')}</span>
               <PillSwitch checked={onlineRated} onChange={setOnlineRated} />
             </div>
 

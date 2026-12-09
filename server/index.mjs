@@ -447,8 +447,33 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
   const rooms = new Map();
   /** @type {Map<string, any>} */
   const challenges = new Map();
-  /** @type {Map<string, { userId: string, joinedAt: number }>} */
+  /** @type {Map<string, Array<{ userId: string, joinedAt: number, tcId: string, isRated: boolean }>>} */
   const matchQueue = new Map();
+
+  function removeUserFromMatchQueue(userId) {
+    for (const [k, arr] of matchQueue.entries()) {
+      const next = Array.isArray(arr) ? arr.filter((entry) => entry && entry.userId !== userId) : [];
+      if (next.length === 0) matchQueue.delete(k);
+      else if (next.length !== arr.length) matchQueue.set(k, next);
+    }
+  }
+
+  function getMatchQueueSize() {
+    let total = 0;
+    for (const arr of matchQueue.values()) {
+      if (Array.isArray(arr)) total += arr.length;
+    }
+    return total;
+  }
+
+  function findActiveMatchForUser(userId) {
+    for (const r of rooms.values()) {
+      if (r.status === 'active' && (r.whiteId === userId || r.blackId === userId)) {
+        return r;
+      }
+    }
+    return null;
+  }
 
   function getUserStatus(userId) {
     for (const room of rooms.values()) {
@@ -1279,9 +1304,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         for (const [tok, sess] of Object.entries(db.sessions)) {
           if (sess && sess.userId === target.id) delete db.sessions[tok];
         }
-        for (const [k, v] of matchQueue.entries()) {
-          if (v.userId === target.id) matchQueue.delete(k);
-        }
+        removeUserFromMatchQueue(target.id);
         for (const [rid, r] of rooms.entries()) {
           if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
         }
@@ -1500,7 +1523,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
           onlineUsers: getOnlinePlayersList().length,
           activeMatches,
           waitingRooms,
-          queueCount: matchQueue.size,
+          queueCount: getMatchQueueSize(),
           bannedUsers: registeredUsers.filter((u) => u.banned).length,
           uptimeSec: Math.floor(process.uptime()),
           memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
@@ -1654,9 +1677,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
           for (const [tok, sess] of Object.entries(db.sessions)) {
             if (sess && sess.userId === target.id) delete db.sessions[tok];
           }
-          for (const [k, v] of matchQueue.entries()) {
-            if (v.userId === target.id) matchQueue.delete(k);
-          }
+          removeUserFromMatchQueue(target.id);
           for (const [rid, r] of rooms.entries()) {
             if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
           }
@@ -1766,9 +1787,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         for (const [tok, sess] of Object.entries(db.sessions)) {
           if (sess && sess.userId === target.id) delete db.sessions[tok];
         }
-        for (const [k, v] of matchQueue.entries()) {
-          if (v.userId === target.id) matchQueue.delete(k);
-        }
+        removeUserFromMatchQueue(target.id);
         for (const [rid, r] of rooms.entries()) {
           if (r.status === 'waiting' && r.hostId === target.id) rooms.delete(rid);
         }
@@ -2449,26 +2468,43 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
 
       if (type === 'queue_join') {
         const tcId = TIME_CONTROLS_MAP[msg.timeControlId] ? msg.timeControlId : '10+0';
-        // Remove self from any existing queue entry
-        for (const [k, v] of matchQueue.entries()) {
-          if (v.userId === me.id) matchQueue.delete(k);
+        const isRated = msg.isRated !== false;
+
+        // Rejoin active game if the player already has one in progress
+        const activeRoom = findActiveMatchForUser(me.id);
+        if (activeRoom) {
+          sendToSocket(ws, { type: 'match_started', match: serializeRoomForMatch(activeRoom) });
+          return;
         }
 
-        const waiting = matchQueue.get(tcId);
-        if (waiting && waiting.userId !== me.id && getUserStatus(waiting.userId) !== 'offline') {
-          matchQueue.delete(tcId);
-          startMatchBetween(waiting.userId, me.id, tcId, 'random');
+        removeUserFromMatchQueue(me.id);
+
+        const bucketKey = `${tcId}:${isRated ? 'rated' : 'casual'}`;
+        const existingBucket = Array.isArray(matchQueue.get(bucketKey)) ? matchQueue.get(bucketKey) : [];
+        const cleanBucket = existingBucket.filter(
+          (entry) => entry && entry.userId !== me.id && getUserStatus(entry.userId) === 'online',
+        );
+
+        if (cleanBucket.length > 0) {
+          const waiting = cleanBucket.shift();
+          if (cleanBucket.length === 0) matchQueue.delete(bucketKey);
+          else matchQueue.set(bucketKey, cleanBucket);
+          startMatchBetween(waiting.userId, me.id, tcId, 'random', null, isRated);
         } else {
-          matchQueue.set(tcId, { userId: me.id, joinedAt: Date.now() });
-          sendToSocket(ws, { type: 'queue_waiting', timeControlId: tcId });
+          cleanBucket.push({ userId: me.id, joinedAt: Date.now(), tcId, isRated });
+          matchQueue.set(bucketKey, cleanBucket);
+          sendToSocket(ws, {
+            type: 'queue_waiting',
+            timeControlId: tcId,
+            isRated,
+            waitingCount: getMatchQueueSize(),
+          });
         }
         return;
       }
 
       if (type === 'queue_leave') {
-        for (const [k, v] of matchQueue.entries()) {
-          if (v.userId === me.id) matchQueue.delete(k);
-        }
+        removeUserFromMatchQueue(me.id);
         sendToSocket(ws, { type: 'queue_left' });
         return;
       }
@@ -2639,9 +2675,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
           set.delete(ws);
           if (set.size === 0) {
             connections.delete(authedUserId);
-            for (const [k, v] of matchQueue.entries()) {
-              if (v.userId === authedUserId) matchQueue.delete(k);
-            }
+            removeUserFromMatchQueue(authedUserId);
             for (const [rid, r] of rooms.entries()) {
               if (r.status === 'waiting' && r.hostId === authedUserId) {
                 rooms.delete(rid);

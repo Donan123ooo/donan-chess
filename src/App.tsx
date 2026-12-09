@@ -83,6 +83,7 @@ import { AuthModal } from './components/AuthModal';
 import { ChessBoard, type LastMoveMeta } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
 import { GameOverModal } from './components/GameOverModal';
+import { MatchmakingOverlay } from './components/MatchmakingOverlay';
 import { MobileHomeScreen } from './components/MobileHomeScreen';
 import { OnlineInviteToast } from './components/OnlineInviteToast';
 import { PlayerBar } from './components/PlayerBar';
@@ -235,6 +236,10 @@ export function App() {
   const [openRooms, setOpenRooms] = useState<OpenRoomSummary[]>([]);
   const [waitingRoom, setWaitingRoom] = useState<WaitingRoomInfo | null>(null);
   const [inQueueTimeId, setInQueueTimeId] = useState<string | null>(null);
+  const [matchmakingQueue, setMatchmakingQueue] = useState<{
+    timeControlId: string;
+    isRated: boolean;
+  } | null>(null);
   const [incomingChallenges, setIncomingChallenges] = useState<IncomingChallenge[]>([]);
   const [onlineMatch, setOnlineMatch] = useState<OnlineMatchState | null>(null);
   const [onlineMoves, setOnlineMoves] = useState<MoveRecord[]>([]);
@@ -406,6 +411,9 @@ export function App() {
   const onlineMatchRef = useRef(onlineMatch);
   onlineMatchRef.current = onlineMatch;
   const pendingJoinCodeRef = useRef<string | null>(null);
+  const matchmakingQueueRef = useRef(matchmakingQueue);
+  matchmakingQueueRef.current = matchmakingQueue;
+  const pendingMatchmakingRef = useRef<{ timeControlId: string; isRated: boolean } | null>(null);
 
   const showToastNotice = useCallback((msg: string) => {
     setOnlineToastNotice(msg);
@@ -413,6 +421,34 @@ export function App() {
       setOnlineToastNotice((curr) => (curr === msg ? null : curr));
     }, 3600);
   }, []);
+
+  const startOnlineMatchmaking = (timeControlId = '10+0', isRated = true) => {
+    setSelectedTimeId(timeControlId);
+    if (!onlineUserRef.current?.isRegistered) {
+      pendingMatchmakingRef.current = { timeControlId, isRated };
+      showToastNotice(t(settings.language, 'loginToMatchmakeToast'));
+      setAuthInitialTab('login');
+      setAuthModalOpen(true);
+      return;
+    }
+    setMatchmakingQueue({ timeControlId, isRated });
+    if (onlineClient.state === 'connected') {
+      onlineClient.joinQueue(timeControlId, isRated);
+    } else {
+      onlineClient.connect(
+        profile.username,
+        profile.flag || '🇻🇳',
+        profile.avatar || DEFAULT_USER_AVATAR,
+      );
+    }
+  };
+
+  const cancelOnlineMatchmaking = () => {
+    pendingMatchmakingRef.current = null;
+    setMatchmakingQueue(null);
+    setInQueueTimeId(null);
+    onlineClient.leaveQueue();
+  };
 
   const refreshFullProfile = useCallback(async (uid?: string) => {
     const targetId = uid || onlineUserRef.current?.id;
@@ -531,6 +567,8 @@ export function App() {
           if (ev.activeMatch && ev.user) {
             const m = ev.activeMatch;
             const myColor: PieceColor = m.white.id === ev.user.id ? 'w' : 'b';
+            setMatchmakingQueue(null);
+            pendingMatchmakingRef.current = null;
             setOnlineMatch(m);
             setOnlineMoves(m.moves);
             setOnlineViewPly(m.moves.length);
@@ -543,6 +581,18 @@ export function App() {
             setOnlineRematchSent(false);
             setOnlineGameOverModal(null);
             setOnlineOpponentOffline(false);
+          } else if (ev.user?.isRegistered) {
+            if (pendingMatchmakingRef.current) {
+              const queued = pendingMatchmakingRef.current;
+              pendingMatchmakingRef.current = null;
+              setMatchmakingQueue(queued);
+              onlineClient.joinQueue(queued.timeControlId, queued.isRated);
+            } else if (matchmakingQueueRef.current) {
+              onlineClient.joinQueue(
+                matchmakingQueueRef.current.timeControlId,
+                matchmakingQueueRef.current.isRated,
+              );
+            }
           }
           if (pendingJoinCodeRef.current) {
             if (ev.user?.isRegistered) {
@@ -589,6 +639,8 @@ export function App() {
         const myColor: PieceColor = m.white.id === uid ? 'w' : 'b';
         setWaitingRoom(null);
         setInQueueTimeId(null);
+        setMatchmakingQueue(null);
+        pendingMatchmakingRef.current = null;
         setIncomingChallenges([]);
         setOnlineMatch(m);
         setOnlineMoves(m.moves);
@@ -722,6 +774,12 @@ export function App() {
           soundManager.play('notify');
         }
       } else if (ev.type === 'toast_error') {
+        if (ev.code === 'login_required' && matchmakingQueueRef.current) {
+          pendingMatchmakingRef.current = matchmakingQueueRef.current;
+          setMatchmakingQueue(null);
+          setAuthInitialTab('login');
+          setAuthModalOpen(true);
+        }
         showToastNotice(t(settings.language, `err_${ev.code}`));
       }
     });
@@ -2881,8 +2939,8 @@ export function App() {
               }
               onJoinRoom={(code) => onlineClient.joinRoom(code)}
               onCancelRoom={() => onlineClient.cancelRoom(waitingRoom?.roomCode)}
-              onJoinQueue={(tcId) => onlineClient.joinQueue(tcId)}
-              onLeaveQueue={() => onlineClient.leaveQueue()}
+              onJoinQueue={(tcId, rated) => startOnlineMatchmaking(tcId, rated !== false)}
+              onLeaveQueue={cancelOnlineMatchmaking}
               onSelectPly={setOnlineViewPly}
               onFlipBoard={() => setOnlineOrientation((o) => (o === 'w' ? 'b' : 'w'))}
               onOfferDraw={() => {
@@ -3324,10 +3382,8 @@ export function App() {
           leaderboardCategory={leaderboardCategory}
           leaderboardLoading={leaderboardLoading}
           onClose={() => setMobileHomeOpen(false)}
-          onOpenOnline={(timeControlId) => {
-            if (timeControlId) setSelectedTimeId(timeControlId);
-            setMode('online');
-            setMobileHomeOpen(false);
+          onOpenOnline={(timeControlId, rated) => {
+            startOnlineMatchmaking(timeControlId || '10+0', rated !== false);
           }}
           onLaunchBotMatch={(botId, col, chMode) => {
             setSelectedBotId(botId);
@@ -3387,6 +3443,18 @@ export function App() {
               liquidGlass: APP_THEMES[next].isGlass ? true : s.liquidGlass,
             }));
           }}
+        />
+      )}
+
+      {matchmakingQueue && (
+        <MatchmakingOverlay
+          lang={lang}
+          pieceStyle={settings.pieceStyle}
+          timeControlId={matchmakingQueue.timeControlId}
+          isRated={matchmakingQueue.isRated}
+          connectionState={onlineConnState}
+          onlineCount={Math.max(1, onlinePlayers.length)}
+          onCancel={cancelOnlineMatchmaking}
         />
       )}
 

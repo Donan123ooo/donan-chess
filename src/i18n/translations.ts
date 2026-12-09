@@ -448,6 +448,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     versionLabel: 'Phiên bản',
     boardSelectLabel: 'Bàn cờ',
     pieceSelectLabel: 'Quân cờ',
+    gameModeLabel: 'Chế độ chơi',
+    pleaseWaitQueue: 'Vui lòng chờ...',
+    connectingServerQueue: 'Đang kết nối máy chủ...',
+    ratedMatchLabel: 'Ván tính xếp hạng',
+    casualMatchLabel: 'Ván giao hữu',
+    loginToMatchmakeToast: 'Vui lòng đăng nhập để ghép trận trực tuyến',
   },
   en: {
     brand: 'Donan Chess',
@@ -896,6 +902,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     versionLabel: 'Version',
     boardSelectLabel: 'Board',
     pieceSelectLabel: 'Pieces',
+    gameModeLabel: 'Game mode',
+    pleaseWaitQueue: 'Please wait...',
+    connectingServerQueue: 'Connecting to server...',
+    ratedMatchLabel: 'Rated game',
+    casualMatchLabel: 'Casual game',
+    loginToMatchmakeToast: 'Please sign in to play online matchmaking',
   },
 };
 
