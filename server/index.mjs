@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Chess } from 'chess.js';
+import { Pool } from 'pg';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -153,7 +154,7 @@ function readJsonBody(req, maxBytes = 65536) {
   });
 }
 
-export function startServer(port = Number(process.env.PORT || 3001)) {
+export async function startServer(port = Number(process.env.PORT || 3001)) {
   const dataDir = process.env.CHESS_DATA_DIR || path.join(__dirname, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   const dbPath = path.join(dataDir, 'db.json');
@@ -164,33 +165,32 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     settings: { maintenanceMode: false, allowRegistration: true, announcement: '' },
     auditLogs: [],
   };
+
+  function applyParsedDb(parsed) {
+    if (parsed && typeof parsed.users === 'object') {
+      db = {
+        users: parsed.users || {},
+        sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+        settings: {
+          maintenanceMode: Boolean(parsed.settings?.maintenanceMode),
+          allowRegistration:
+            typeof parsed.settings?.allowRegistration === 'boolean'
+              ? parsed.settings.allowRegistration
+              : true,
+          announcement: typeof parsed.settings?.announcement === 'string' ? parsed.settings.announcement : '',
+        },
+        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs.slice(0, 100) : [],
+      };
+    }
+  }
+
   try {
     if (fs.existsSync(dbPath)) {
       const raw = fs.readFileSync(dbPath, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.users === 'object') {
-        db = {
-          users: parsed.users || {},
-          sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
-          settings: {
-            maintenanceMode: Boolean(parsed.settings?.maintenanceMode),
-            allowRegistration:
-              typeof parsed.settings?.allowRegistration === 'boolean'
-                ? parsed.settings.allowRegistration
-                : true,
-            announcement: typeof parsed.settings?.announcement === 'string' ? parsed.settings.announcement : '',
-          },
-          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs.slice(0, 100) : [],
-        };
-      }
+      applyParsedDb(JSON.parse(raw));
     }
   } catch {
-    db = {
-      users: {},
-      sessions: {},
-      settings: { maintenanceMode: false, allowRegistration: true, announcement: '' },
-      auditLogs: [],
-    };
+    // start fresh if local db is corrupted
   }
 
   function hydrateUserShape(user) {
@@ -226,23 +226,160 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     return Boolean(user && user.handle && user.handle.toLowerCase() === 'admin');
   }
 
+  let persistenceMode = 'local-disk';
+  let lastCloudSyncAt = null;
+  let pgPool = null;
+  const gistId = (process.env.DONAN_DB_GIST_ID || '').trim();
+  const gistToken = (process.env.DONAN_DB_GITHUB_TOKEN || '').trim();
+  let cloudTimer = null;
+  let cloudFlushChain = Promise.resolve();
+
+  function writeLocalDiskNow() {
+    try {
+      const tmp = dbPath + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
+      fs.renameSync(tmp, dbPath);
+    } catch {
+      // ignore local disk write errors
+    }
+  }
+
+  async function writeCloudBackendOnce() {
+    if (persistenceMode === 'postgres' && pgPool) {
+      await pgPool.query(
+        `INSERT INTO donan_kv (k, v, updated_at)
+         VALUES ('db', $1::jsonb, NOW())
+         ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = NOW()`,
+        [JSON.stringify(db)],
+      );
+      lastCloudSyncAt = Date.now();
+    } else if (persistenceMode === 'github-gist' && gistId && gistToken) {
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${gistToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'DonanChess-Server',
+        },
+        body: JSON.stringify({
+          files: {
+            'donan-db.json': { content: JSON.stringify(db) },
+          },
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Gist PATCH failed: ${res.status}`);
+      }
+      lastCloudSyncAt = Date.now();
+    }
+  }
+
+  function flushCloudDbNow() {
+    if (persistenceMode === 'local-disk') return Promise.resolve();
+    cloudFlushChain = cloudFlushChain.then(async () => {
+      try {
+        await writeCloudBackendOnce();
+      } catch (err) {
+        try {
+          await new Promise((r) => setTimeout(r, 350));
+          await writeCloudBackendOnce();
+        } catch (retryErr) {
+          console.error('Cloud DB flush error:', retryErr?.message || err?.message);
+        }
+      }
+    });
+    return cloudFlushChain;
+  }
+
+  async function initCloudDb() {
+    const databaseUrl = (process.env.DATABASE_URL || '').trim();
+    if (databaseUrl) {
+      try {
+        const isLocalPg = /localhost|127\.0\.0\.1/i.test(databaseUrl);
+        pgPool = new Pool({
+          connectionString: databaseUrl,
+          ssl: isLocalPg ? false : { rejectUnauthorized: false },
+          max: 4,
+          idleTimeoutMillis: 30_000,
+          connectionTimeoutMillis: 10_000,
+        });
+        await pgPool.query(
+          `CREATE TABLE IF NOT EXISTS donan_kv (
+            k TEXT PRIMARY KEY,
+            v JSONB NOT NULL,
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+          )`,
+        );
+        const res = await pgPool.query(`SELECT v FROM donan_kv WHERE k = 'db'`);
+        if (res.rows[0]?.v && typeof res.rows[0].v === 'object') {
+          applyParsedDb(res.rows[0].v);
+          writeLocalDiskNow();
+        }
+        persistenceMode = 'postgres';
+        console.log('Cloud DB persistence initialized: PostgreSQL');
+        return;
+      } catch (err) {
+        console.error('PostgreSQL init error, falling back:', err?.message || err);
+        pgPool = null;
+      }
+    }
+
+    if (gistId && gistToken) {
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: {
+            Authorization: `Bearer ${gistToken}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'DonanChess-Server',
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const rawContent = data?.files?.['donan-db.json']?.content;
+          if (rawContent) {
+            applyParsedDb(JSON.parse(rawContent));
+            writeLocalDiskNow();
+          }
+          persistenceMode = 'github-gist';
+          lastCloudSyncAt = Date.now();
+          console.log('Cloud DB persistence initialized: Private GitHub Gist');
+          return;
+        }
+      } catch (err) {
+        console.error('GitHub Gist init error, falling back:', err?.message || err);
+      }
+    }
+  }
+
+  await initCloudDb();
+
   for (const u of Object.values(db.users)) {
     hydrateUserShape(u);
   }
 
   let saveTimer = null;
-  function scheduleSave() {
-    if (saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      try {
-        const tmp = dbPath + '.tmp';
-        fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-        fs.renameSync(tmp, dbPath);
-      } catch {
-        // ignore write errors
+  function scheduleSave(immediateCloud = false) {
+    if (!saveTimer) {
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        writeLocalDiskNow();
+      }, 120);
+    }
+    if (persistenceMode !== 'local-disk') {
+      if (immediateCloud) {
+        if (cloudTimer) {
+          clearTimeout(cloudTimer);
+          cloudTimer = null;
+        }
+        void flushCloudDbNow();
+      } else if (!cloudTimer) {
+        cloudTimer = setTimeout(() => {
+          cloudTimer = null;
+          void flushCloudDbNow();
+        }, 350);
       }
-    }, 150);
+    }
   }
 
   function recordAudit(actor, action, detail = '') {
@@ -256,7 +393,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
     if (db.auditLogs.length > 100) {
       db.auditLogs = db.auditLogs.slice(0, 100);
     }
-    scheduleSave();
+    scheduleSave(true);
   }
 
   function ensureAdminAccount() {
@@ -300,6 +437,9 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
   }
 
   ensureAdminAccount();
+  if (persistenceMode !== 'local-disk') {
+    await flushCloudDbNow();
+  }
 
   /** @type {Map<string, Set<import('ws').WebSocket>>} */
   const connections = new Map();
@@ -371,7 +511,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
   function issueSession(userId) {
     const token = 'tk_' + crypto.randomBytes(24).toString('hex');
     db.sessions[token] = { userId, createdAt: Date.now() };
-    scheduleSave();
+    scheduleSave(true);
     return token;
   }
 
@@ -739,7 +879,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         applyStats(whiteUser, wResLabel, whiteUser.ratings[cat], whiteDelta, blackUser, bElo, 'w');
         applyStats(blackUser, bResLabel, blackUser.ratings[cat], blackDelta, whiteUser, wElo, 'b');
       }
-      scheduleSave();
+      scheduleSave(true);
     }
 
     const payload = {
@@ -849,7 +989,7 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
       db.users[newId] = user;
     }
 
-    scheduleSave();
+    scheduleSave(true);
     const token = issueSession(user.id);
     broadcastLobbyUpdate();
     return { ok: true, token, user: toFullProfile(user) };
@@ -1040,6 +1180,8 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         onlineUsers: getOnlinePlayersList().length,
         activeGames: Array.from(rooms.values()).filter((r) => r.status === 'active').length,
         lanIps: getLanIps(),
+        persistenceMode,
+        lastCloudSyncAt,
       });
       return;
     }
@@ -1362,6 +1504,8 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
           bannedUsers: registeredUsers.filter((u) => u.banned).length,
           uptimeSec: Math.floor(process.uptime()),
           memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+          persistenceMode,
+          lastCloudSyncAt,
         },
         settings: db.settings,
         auditLogs: db.auditLogs.slice(0, 50),
@@ -1818,6 +1962,9 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
         }
       }
       ensureAdminAccount();
+  if (persistenceMode !== 'local-disk') {
+    await flushCloudDbNow();
+  }
       recordAudit(auth.user.handle, 'reset_accounts', 'Deleted all non-admin accounts');
       pushSocialUpdate(adminId);
       broadcastLobbyUpdate();
@@ -2528,6 +2675,29 @@ export function startServer(port = Number(process.env.PORT || 3001)) {
 
   process.once('exit', () => {
     stopPublicTunnel();
+    writeLocalDiskNow();
+  });
+
+  const gracefulShutdown = async () => {
+    clearInterval(clockInterval);
+    clearInterval(pingInterval);
+    stopPublicTunnel();
+    writeLocalDiskNow();
+    await flushCloudDbNow();
+    if (pgPool) {
+      try {
+        await pgPool.end();
+      } catch {
+        // ignore
+      }
+    }
+    process.exit(0);
+  };
+  process.once('SIGTERM', () => {
+    void gracefulShutdown();
+  });
+  process.once('SIGINT', () => {
+    void gracefulShutdown();
   });
 
   return new Promise((resolve, reject) => {

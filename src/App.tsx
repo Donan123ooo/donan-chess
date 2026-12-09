@@ -1013,7 +1013,12 @@ export function App() {
 
   // Start a new Play game
   const launchGame = useCallback(
-    (overrideSubMode?: PlaySubMode, overrideBotId?: string, overrideChallenge?: BotChallengeMode) => {
+    (
+      overrideSubMode?: PlaySubMode,
+      overrideBotId?: string,
+      overrideChallenge?: BotChallengeMode,
+      overrideColor?: ColorChoice,
+    ) => {
       botEpochRef.current += 1;
       if (botTimerRef.current !== null) {
         window.clearTimeout(botTimerRef.current);
@@ -1024,15 +1029,16 @@ export function App() {
       const chosenSubMode = overrideSubMode ?? subMode;
       const chosenBot = BOTS.find((b) => b.id === (overrideBotId ?? selectedBotId)) ?? BOTS[2];
       const chosenChallenge = overrideChallenge ?? challengeMode;
+      const chosenColorChoice = overrideColor ?? selectedColor;
 
       const resolvedColor: PieceColor =
         chosenSubMode === 'local'
           ? 'w'
-          : selectedColor === 'random'
+          : chosenColorChoice === 'random'
             ? Math.random() < 0.5
               ? 'w'
               : 'b'
-            : selectedColor;
+            : chosenColorChoice;
 
       const tc = TIME_CONTROLS.find((x) => x.id === selectedTimeId) ?? TIME_CONTROLS[6];
       const initialClock = tc.initialMs > 0 ? tc.initialMs : null;
@@ -3232,32 +3238,39 @@ export function App() {
           solvedCount={profile.solvedPuzzles.length}
           totalPuzzles={PUZZLES.length}
           onlineUser={onlineUser}
+          friends={friends}
+          searchResults={onlineSearchResults}
+          leaderboard={leaderboard}
+          leaderboardCategory={leaderboardCategory}
+          leaderboardLoading={leaderboardLoading}
           onClose={() => setMobileHomeOpen(false)}
-          onOpenOnline={() => {
+          onOpenOnline={(timeControlId) => {
+            if (timeControlId) setSelectedTimeId(timeControlId);
             setMode('online');
             setMobileHomeOpen(false);
           }}
-          onOpenBots={() => {
-            setMode('bots');
+          onLaunchBotMatch={(botId, col, chMode) => {
+            setSelectedBotId(botId);
+            setSelectedColor(col);
+            setChallengeMode(chMode);
+            setSubMode('bot');
+            setMode('play');
             setMobileHomeOpen(false);
+            launchGame('bot', botId, chMode, col);
           }}
-          onOpenFriends={() => {
+          onOpenLocalTwoPlayer={() => {
             setSubMode('local');
             setMode('play');
-            setHasGameStarted(false);
-            setIsGameActive(false);
             setMobileHomeOpen(false);
+            launchGame('local');
           }}
-          onOpenPuzzles={() => {
+          onOpenPuzzleAt={(idx) => {
             setMode('puzzles');
+            if (idx >= 0) loadPuzzle(idx);
             setMobileHomeOpen(false);
           }}
           onOpenLearn={() => {
             setMode('analysis');
-            setMobileHomeOpen(false);
-          }}
-          onOpenLeaderboard={() => {
-            setMode('profile');
             setMobileHomeOpen(false);
           }}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -3269,10 +3282,20 @@ export function App() {
             setMode('admin');
             setMobileHomeOpen(false);
           }}
-          onOpenAuth={() => {
-            setAuthInitialTab('login');
+          onOpenAuth={(tab = 'login') => {
+            setAuthInitialTab(tab);
             setAuthModalOpen(true);
           }}
+          onSearchUsers={(q) => onlineClient.searchUsers(q)}
+          onSendFriendRequest={(target) => onlineClient.sendFriendRequest(target)}
+          onChallengeUser={(uid) => {
+            onlineClient.sendChallenge(uid, '10+0', 'random', true);
+          }}
+          onChangeLeaderboardCategory={(cat) => {
+            setLeaderboardCategory(cat);
+            void refreshLeaderboard(cat);
+          }}
+          onRefreshLeaderboard={(cat) => void refreshLeaderboard(cat)}
           onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
           onCycleTheme={() => {
             const ids = Object.keys(APP_THEMES) as AppThemeId[];

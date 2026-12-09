@@ -48,12 +48,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
     checked: boolean;
     onToggle: (v: boolean) => void;
   }> = ({ label, checked, onToggle }) => (
-    <label
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onToggle(!checked)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onToggle(!checked);
+        }
+      }}
       style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '6px 0',
+        padding: '7px 0',
         cursor: 'pointer',
         fontSize: 13.5,
         fontWeight: 600,
@@ -61,17 +70,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
       }}
     >
       <span>{label}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onToggle(e.target.checked)}
-        style={{ width: 18, height: 18, accentColor: 'var(--accent-green)', cursor: 'pointer' }}
-      />
-    </label>
+      <span className={`cm-switch ${checked ? 'is-on' : ''}`} aria-checked={checked}>
+        <span className="cm-switch-thumb" />
+      </span>
+    </div>
   );
+
+  const previewBoardTheme = BOARD_THEMES[settings.boardTheme] ?? BOARD_THEMES['chessigma-blue'];
 
   return (
     <div
+      className="settings-modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -86,7 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
       onClick={onClose}
     >
       <div
-        className="glass-modal-card"
+        className="glass-modal-card settings-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
@@ -446,6 +455,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
             </div>
           </div>
 
+          {/* Live 6-Piece Horizontal Board Preview Strip */}
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              {t(lang, 'boardPiecesPreview')}
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(6, 1fr)',
+                borderRadius: 10,
+                overflow: 'hidden',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              {(['k', 'q', 'r', 'b', 'n', 'p'] as const).map((pt, idx) => (
+                <div
+                  key={pt}
+                  style={{
+                    aspectRatio: '1',
+                    background: idx % 2 === 0 ? previewBoardTheme.light : previewBoardTheme.dark,
+                    padding: '10%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ChessPiece
+                    type={pt}
+                    color={idx < 3 ? 'b' : 'w'}
+                    style={settings.pieceStyle}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Animation Style */}
           <div>
             <div
@@ -646,6 +691,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onChange
                   {l.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div
+            style={{
+              paddingTop: 6,
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 12,
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span>Donan Chess v3.0 • Stockfish 19</span>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <a href="/privacy" target="_blank" rel="noreferrer" style={{ color: 'var(--accent-green)' }}>
+                Privacy
+              </a>
+              <a href="/delete-account" target="_blank" rel="noreferrer" style={{ color: '#f87171' }}>
+                {t(lang, 'deleteAccountLink')}
+              </a>
             </div>
           </div>
         </div>

@@ -441,7 +441,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {formatUptime(stats?.uptimeSec ?? 0)}
                 </div>
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                  {stats?.memoryMb ?? 0} MB RAM
+                  {stats?.memoryMb ?? 0} MB •{' '}
+                  <strong style={{ color: stats?.persistenceMode && stats.persistenceMode !== 'local-disk' ? '#4ade80' : '#f59e0b' }}>
+                    {stats?.persistenceMode === 'postgres'
+                      ? 'PostgreSQL'
+                      : stats?.persistenceMode === 'github-gist'
+                        ? 'Cloud Gist'
+                        : 'Local Disk'}
+                  </strong>
                 </div>
               </div>
             </div>

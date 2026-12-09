@@ -481,6 +481,8 @@ export interface AdminOverviewStats {
   bannedUsers: number;
   uptimeSec: number;
   memoryMb: number;
+  persistenceMode?: 'postgres' | 'github-gist' | 'local-disk';
+  lastCloudSyncAt?: number | null;
 }
 
 export interface AdminAuditLog {
