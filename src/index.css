@@ -1204,3 +1204,281 @@ html.liquid-glass .glass-modal-card {
     border-radius: 26px 26px 0 0;
   }
 }
+
+/* =========================================================
+   Mobile Home Launcher (Checkmate-inspired Dark Navy UI)
+   ========================================================= */
+
+.mobile-home-overlay {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .mobile-home-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: radial-gradient(circle at 50% 38%, #163652 0%, #0d2236 56%, #091724 100%);
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overflow-x: hidden;
+    gap: 10px;
+    color: #f8fafc;
+  }
+
+  .mobile-home-topbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    min-height: 54px;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-badge-pill {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 12px;
+    background: #173a58;
+    border: 1px solid rgba(147, 197, 253, 0.16);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  }
+
+  .mobile-home-admin-pill {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f6c436, #d99b10);
+    color: #111318;
+    border: none;
+    font-size: 10.5px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+  }
+
+  .mobile-home-knight-crest {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #244f76 0%, #102a42 75%);
+    border: 2px solid rgba(147, 197, 253, 0.25);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .mobile-home-close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .mobile-home-hero-text {
+    text-align: center;
+    margin-top: 8px;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-title {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(27px, 8.2vw, 35px);
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+    text-shadow:
+      0 3px 0 #09131d,
+      0 6px 18px rgba(0, 0, 0, 0.65);
+    line-height: 1.05;
+  }
+
+  .mobile-home-subtitle {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #dbeafe;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  }
+
+  .mobile-home-board-stage {
+    flex: 1;
+    min-height: 120px;
+    max-height: 225px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .mobile-home-board-bg {
+    width: min(74vw, 240px);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border-radius: 12px;
+    overflow: hidden;
+    -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.92) 30%, rgba(0, 0, 0, 0.45) 62%, transparent 94%);
+    mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.92) 30%, rgba(0, 0, 0, 0.45) 62%, transparent 94%);
+  }
+
+  .mobile-home-stats-strip {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-util-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-stats-numbers {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+
+  .mobile-home-stats-numbers strong {
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 800;
+  }
+
+  .mobile-home-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-tile {
+    min-height: 70px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #1d4d77 0%, #173f62 100%);
+    border: 1px solid rgba(147, 197, 253, 0.16);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.26);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .mobile-home-tile:active {
+    transform: scale(0.97);
+  }
+
+  .mobile-home-tile-icon {
+    flex-shrink: 0;
+    color: #e2e8f0;
+  }
+
+  .mobile-home-tile-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .mobile-home-learn-card {
+    width: min(86%, 340px);
+    padding: 12px 16px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #1d4d77 0%, #163d60 100%);
+    border: 1px solid rgba(147, 197, 253, 0.18);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.12s ease;
+  }
+
+  .mobile-home-learn-card:active {
+    transform: scale(0.975);
+  }
+
+  .mobile-home-bottom-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  .mobile-home-bottom-btn {
+    height: 52px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #b5dafa 0%, #9ecaf5 100%);
+    border: none;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+    color: #0e2235;
+    font-size: 14px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  .mobile-home-bottom-btn:active {
+    transform: scale(0.97);
+  }
+}

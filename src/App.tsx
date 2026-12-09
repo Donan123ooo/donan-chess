@@ -81,6 +81,7 @@ import { ChessBoard, type LastMoveMeta } from './components/ChessBoard';
 import { EvalBar } from './components/EvalBar';
 import { GameOverModal } from './components/GameOverModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileHomeScreen } from './components/MobileHomeScreen';
 import { MobileMoveStrip } from './components/MobileMoveStrip';
 import { OnlineInviteToast } from './components/OnlineInviteToast';
 import { PlayerBar } from './components/PlayerBar';
@@ -254,6 +255,7 @@ export function App() {
   const [onlineToastNotice, setOnlineToastNotice] = useState<string | null>(null);
   const [serverAnnouncement, setServerAnnouncement] = useState<string>('');
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState<string>('');
+  const [mobileHomeOpen, setMobileHomeOpen] = useState(true);
 
   // PWA / App install state
   const [installPromptEvent, setInstallPromptEvent] = useState<Event & { prompt: () => Promise<void> } | null>(null);
@@ -546,8 +548,10 @@ export function App() {
               const code = pendingJoinCodeRef.current;
               pendingJoinCodeRef.current = null;
               onlineClient.joinRoom(code);
+              setMobileHomeOpen(false);
             } else {
               setMode('online');
+              setMobileHomeOpen(false);
             }
           }
         }
@@ -600,6 +604,7 @@ export function App() {
         setOnlineGameOverModal(null);
         setOnlineOpponentOffline(false);
         setMobileDrawerOpen(false);
+        setMobileHomeOpen(false);
         setMode('online');
         soundManager.play('gameStart');
       } else if (ev.type === 'game_move_applied') {
@@ -2012,7 +2017,9 @@ export function App() {
         onSelectMode={(m) => {
           setMode(m);
           setMobileDrawerOpen(false);
+          setMobileHomeOpen(false);
         }}
+        onOpenMobileHome={() => setMobileHomeOpen(true)}
         onOpenAuth={() => {
           setAuthInitialTab('login');
           setAuthModalOpen(true);
@@ -3137,6 +3144,7 @@ export function App() {
         onSelectMode={(m) => {
           setMode(m);
           setMobileDrawerOpen(false);
+          setMobileHomeOpen(false);
         }}
       />
 
@@ -3204,6 +3212,78 @@ export function App() {
             }));
           }}
           onClose={() => setAuthModalOpen(false)}
+        />
+      )}
+
+      {mobileHomeOpen && (
+        <MobileHomeScreen
+          lang={lang}
+          pieceStyle={settings.pieceStyle}
+          soundEnabled={settings.soundEnabled}
+          onlineCount={onlinePlayers.length}
+          gamesCount={
+            savedGames.length +
+            (onlineUser?.stats
+              ? (onlineUser.stats.rapid?.games || 0) +
+                (onlineUser.stats.blitz?.games || 0) +
+                (onlineUser.stats.bullet?.games || 0)
+              : 0)
+          }
+          solvedCount={profile.solvedPuzzles.length}
+          totalPuzzles={PUZZLES.length}
+          onlineUser={onlineUser}
+          onClose={() => setMobileHomeOpen(false)}
+          onOpenOnline={() => {
+            setMode('online');
+            setMobileHomeOpen(false);
+          }}
+          onOpenBots={() => {
+            setMode('bots');
+            setMobileHomeOpen(false);
+          }}
+          onOpenFriends={() => {
+            setSubMode('local');
+            setMode('play');
+            setHasGameStarted(false);
+            setIsGameActive(false);
+            setMobileHomeOpen(false);
+          }}
+          onOpenPuzzles={() => {
+            setMode('puzzles');
+            setMobileHomeOpen(false);
+          }}
+          onOpenLearn={() => {
+            setMode('analysis');
+            setMobileHomeOpen(false);
+          }}
+          onOpenLeaderboard={() => {
+            setMode('profile');
+            setMobileHomeOpen(false);
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenProfile={() => {
+            setMode('profile');
+            setMobileHomeOpen(false);
+          }}
+          onOpenAdmin={() => {
+            setMode('admin');
+            setMobileHomeOpen(false);
+          }}
+          onOpenAuth={() => {
+            setAuthInitialTab('login');
+            setAuthModalOpen(true);
+          }}
+          onToggleSound={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
+          onCycleTheme={() => {
+            const ids = Object.keys(APP_THEMES) as AppThemeId[];
+            const idx = ids.indexOf(settings.appTheme);
+            const next = ids[(idx + 1) % ids.length];
+            setSettings((s) => ({
+              ...s,
+              appTheme: next,
+              liquidGlass: APP_THEMES[next].isGlass ? true : s.liquidGlass,
+            }));
+          }}
         />
       )}
 

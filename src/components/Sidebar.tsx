@@ -4,6 +4,7 @@ import {
   Download,
   Globe,
   History,
+  Home,
   Microscope,
   Palette,
   PanelLeftClose,
@@ -30,6 +31,7 @@ interface SidebarProps {
   fallbackAvatar?: UserAvatar;
   fallbackName?: string;
   onSelectMode: (mode: GameMode) => void;
+  onOpenMobileHome?: () => void;
   onOpenAuth: () => void;
   onOpenSettings: () => void;
   onOpenInstallApp: () => void;
@@ -51,6 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   fallbackAvatar,
   fallbackName = 'Kỳ Thủ',
   onSelectMode,
+  onOpenMobileHome,
   onOpenAuth,
   onOpenSettings,
   onOpenInstallApp,
@@ -114,7 +117,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <button
             type="button"
-            onClick={() => onSelectMode('play')}
+            onClick={() => {
+              if (onOpenMobileHome && window.innerWidth <= 860) {
+                onOpenMobileHome();
+              } else {
+                onSelectMode('play');
+              }
+            }}
             style={{
               background: 'transparent',
               border: 'none',
@@ -376,6 +385,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="sidebar-free-badge">{t(lang, 'freeBadge')}</span>
           </button>
         )}
+        <button
+          type="button"
+          className="sidebar-nav-btn mobile-only"
+          onClick={() => onOpenMobileHome?.()}
+          title={t(lang, 'mobileHomeBtn')}
+          aria-label={t(lang, 'mobileHomeBtn')}
+          style={{
+            justifyContent: 'center',
+            background: 'transparent',
+            color: 'var(--accent-green)',
+            fontWeight: 700,
+          }}
+        >
+          <Home size={18} style={{ flexShrink: 0 }} />
+        </button>
+
         <button
           type="button"
           className="sidebar-nav-btn"
