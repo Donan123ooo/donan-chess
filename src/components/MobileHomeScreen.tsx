@@ -135,18 +135,24 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
 
   return (
     <div className="mobile-home-overlay" role="dialog" aria-label="Donan Chess Mobile Home">
-      {/* Top Row: Elo/Streak Pill (+ Admin pill) | Center Knight Circle | Close X */}
+      {/* Top Row: Elo/Streak Pill | Center Knight Circle | Admin Pill + Close X */}
       <div className="mobile-home-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button
-            type="button"
-            className="mobile-home-badge-pill"
-            onClick={onlineUser?.isRegistered ? onOpenProfile : onOpenAuth}
-          >
-            <Sprout size={15} color="#f6c436" />
-            <span>{onlineUser?.isRegistered ? onlineUser.ratings.rapid : solvedCount}</span>
-          </button>
+        <button
+          type="button"
+          className="mobile-home-badge-pill"
+          onClick={onlineUser?.isRegistered ? onOpenProfile : onOpenAuth}
+        >
+          <Sprout size={15} color="#f6c436" />
+          <span>{onlineUser?.isRegistered ? onlineUser.ratings.rapid : solvedCount}</span>
+        </button>
 
+        <div className="mobile-home-knight-crest">
+          <div style={{ width: 42, height: 42 }}>
+            <ChessPiece type="n" color="w" style={pieceStyle} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {onlineUser?.isAdmin && (
             <button
               type="button"
@@ -158,22 +164,15 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
               <span>ADMIN</span>
             </button>
           )}
+          <button
+            type="button"
+            className="mobile-home-close-btn"
+            onClick={onClose}
+            aria-label={t(lang, 'close')}
+          >
+            <X size={21} />
+          </button>
         </div>
-
-        <div className="mobile-home-knight-crest">
-          <div style={{ width: 42, height: 42 }}>
-            <ChessPiece type="n" color="w" style={pieceStyle} />
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="mobile-home-close-btn"
-          onClick={onClose}
-          aria-label={t(lang, 'close')}
-        >
-          <X size={21} />
-        </button>
       </div>
 
       {/* Hero Title */}
