@@ -13,6 +13,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const DIST_APP_DIR = path.join(ROOT_DIR, 'dist-app');
+const DEFAULT_ANDROID_APK_URL =
+  process.env.DOWNLOAD_APK_URL ||
+  'https://github.com/Donan123ooo/donan-chess/releases/latest/download/DonanChess-Android.apk';
+const DEFAULT_WINDOWS_EXE_URL =
+  process.env.DOWNLOAD_EXE_URL ||
+  'https://github.com/Donan123ooo/donan-chess/releases/latest/download/DonanChess-Portable.exe';
 
 const TIME_CONTROLS_MAP = {
   '1+0': { id: '1+0', label: '1 min', category: 'bullet', initialMs: 60_000, incrementMs: 0 },
@@ -1332,6 +1339,41 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
       } catch {
         sendJson(res, 400, { ok: false, code: 'bad_request' });
       }
+      return;
+    }
+
+    const serveAppDownload = (fileName, contentType, fallbackUrl) => {
+      const localPath = path.join(DIST_APP_DIR, fileName);
+      if (fs.existsSync(localPath)) {
+        const stat = fs.statSync(localPath);
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+          'Content-Length': stat.size,
+          'Access-Control-Allow-Origin': '*',
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+        } else {
+          fs.createReadStream(localPath).pipe(res);
+        }
+        return;
+      }
+      res.writeHead(302, {
+        Location: fallbackUrl,
+        'Cache-Control': 'no-cache',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end();
+    };
+
+    if ((urlPath === '/download/android' || urlPath === '/download/android.apk') && (req.method === 'GET' || req.method === 'HEAD')) {
+      serveAppDownload('DonanChess-Android.apk', 'application/vnd.android.package-archive', DEFAULT_ANDROID_APK_URL);
+      return;
+    }
+
+    if ((urlPath === '/download/windows' || urlPath === '/download/windows.exe') && (req.method === 'GET' || req.method === 'HEAD')) {
+      serveAppDownload('DonanChess-Portable.exe', 'application/vnd.microsoft.portable-executable', DEFAULT_WINDOWS_EXE_URL);
       return;
     }
 

@@ -6,6 +6,7 @@ import {
   Code2,
   Contrast,
   Crown,
+  Download,
   Droplets,
   FileText,
   Globe,
@@ -14,9 +15,11 @@ import {
   Languages,
   LogIn,
   LogOut,
+  Monitor,
   Music,
   Share2,
   Settings as SettingsIcon,
+  Smartphone,
   Sparkles,
   Target,
   User,
@@ -36,6 +39,7 @@ import type {
 } from '../types/chess';
 import { APP_THEMES, BOARD_THEMES } from '../data/themes';
 import { t } from '../i18n/translations';
+import { onlineClient } from '../online/client';
 import { ChessPiece } from './pieces/ChessPiece';
 
 interface SettingsModalProps {
@@ -83,6 +87,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const [themeExpanded, setThemeExpanded] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [installExpanded, setInstallExpanded] = useState(false);
+  const downloadBase = onlineClient.getHttpBaseUrl();
+  const androidDownloadUrl = `${downloadBase}/download/android`;
+  const windowsDownloadUrl = `${downloadBase}/download/windows`;
 
   const update = <K extends keyof UserSettings>(key: K, val: UserSettings[K]) => {
     onChange({ ...settings, [key]: val });
@@ -725,6 +733,123 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* SECTION 5: ABOUT (Giới thiệu) */}
           <SectionHeading title={t(lang, 'settingsAbout')} />
+
+          {/* Install App (Android APK & Windows EXE) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setInstallExpanded((v) => !v)}
+              style={{
+                width: '100%',
+                background: 'transparent',
+                border: 'none',
+                color: '#ffffff',
+                padding: '9px 2px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <Download size={19} color="#a8d2f8" style={{ flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'installAppSettingLabel')}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>{t(lang, 'installAppSettingDesc')}</div>
+              </div>
+              <span style={{ fontSize: 12, color: '#a8d2f8', fontWeight: 800 }}>
+                {installExpanded ? '▲' : '▼'}
+              </span>
+            </button>
+
+            {installExpanded && (
+              <div
+                style={{
+                  marginTop: 6,
+                  marginBottom: 8,
+                  padding: 10,
+                  borderRadius: 14,
+                  background: '#132c44',
+                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: 8,
+                }}
+              >
+                <a
+                  href={androidDownloadUrl}
+                  download="DonanChess-Android.apk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#1a3d5d',
+                    border: '1px solid rgba(74, 222, 128, 0.35)',
+                    borderRadius: 12,
+                    padding: '10px 10px',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    minWidth: 0,
+                  }}
+                >
+                  <Smartphone size={20} color="#4ade80" style={{ flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 800 }}>{t(lang, 'downloadAndroidLabel')}</div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: '#cbd5e1',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {t(lang, 'downloadAndroidDesc')}
+                    </div>
+                  </div>
+                  <Download size={15} color="#4ade80" style={{ flexShrink: 0 }} />
+                </a>
+
+                <a
+                  href={windowsDownloadUrl}
+                  download="DonanChess-Portable.exe"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#1a3d5d',
+                    border: '1px solid rgba(96, 165, 250, 0.35)',
+                    borderRadius: 12,
+                    padding: '10px 10px',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    minWidth: 0,
+                  }}
+                >
+                  <Monitor size={20} color="#60a5fa" style={{ flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 800 }}>{t(lang, 'downloadWindowsLabel')}</div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: '#cbd5e1',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {t(lang, 'downloadWindowsDesc')}
+                    </div>
+                  </div>
+                  <Download size={15} color="#60a5fa" style={{ flexShrink: 0 }} />
+                </a>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

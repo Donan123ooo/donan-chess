@@ -454,6 +454,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     ratedMatchLabel: 'Ván tính xếp hạng',
     casualMatchLabel: 'Ván giao hữu',
     loginToMatchmakeToast: 'Vui lòng đăng nhập để ghép trận trực tuyến',
+    installAppSettingLabel: 'Cài đặt ứng dụng',
+    installAppSettingDesc: 'Tải file cài đặt Android (.apk) hoặc Windows (.exe)',
+    downloadAndroidLabel: 'Android',
+    downloadAndroidDesc: 'Tải file APK cài trực tiếp',
+    downloadWindowsLabel: 'Windows',
+    downloadWindowsDesc: 'Tải file EXE chạy ngay',
   },
   en: {
     brand: 'Donan Chess',
@@ -908,6 +914,12 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     ratedMatchLabel: 'Rated game',
     casualMatchLabel: 'Casual game',
     loginToMatchmakeToast: 'Please sign in to play online matchmaking',
+    installAppSettingLabel: 'Install App',
+    installAppSettingDesc: 'Download Android (.apk) or Windows (.exe) installer',
+    downloadAndroidLabel: 'Android',
+    downloadAndroidDesc: 'Download APK installer',
+    downloadWindowsLabel: 'Windows',
+    downloadWindowsDesc: 'Download Portable EXE',
   },
 };
 

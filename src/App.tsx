@@ -3524,19 +3524,54 @@ export function App() {
             </div>
             <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13.5, lineHeight: 1.5 }}>
               <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{t(lang, 'installPwaDesc')}</p>
-              <div
-                style={{
-                  background: 'var(--bg-panel-elevated)',
-                  padding: '10px 12px',
-                  borderRadius: 7,
-                  border: '1px solid var(--border-subtle)',
-                  fontSize: 12.5,
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: 4 }}>{t(lang, 'desktopExeNote')}</div>
-                <div style={{ fontWeight: 700, marginBottom: 4 }}>{t(lang, 'androidApkNote')}</div>
-                <div style={{ color: 'var(--text-muted)' }}>{t(lang, 'lanShareDesc')}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <a
+                  href={`${onlineClient.getHttpBaseUrl()}/download/android`}
+                  download="DonanChess-Android.apk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#132c44',
+                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                    borderRadius: 10,
+                    padding: '12px 12px',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>{t(lang, 'downloadAndroidLabel')} (.apk)</span>
+                    <Download size={15} color="#4ade80" />
+                  </div>
+                  <span style={{ fontSize: 11.5, color: '#cbd5e1' }}>{t(lang, 'downloadAndroidDesc')}</span>
+                </a>
+
+                <a
+                  href={`${onlineClient.getHttpBaseUrl()}/download/windows`}
+                  download="DonanChess-Portable.exe"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    background: '#132c44',
+                    border: '1px solid rgba(96, 165, 250, 0.4)',
+                    borderRadius: 10,
+                    padding: '12px 12px',
+                    color: '#ffffff',
+                    textDecoration: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>{t(lang, 'downloadWindowsLabel')} (.exe)</span>
+                    <Download size={15} color="#60a5fa" />
+                  </div>
+                  <span style={{ fontSize: 11.5, color: '#cbd5e1' }}>{t(lang, 'downloadWindowsDesc')}</span>
+                </a>
               </div>
               {installPromptEvent && (
                 <button
