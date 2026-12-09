@@ -292,6 +292,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {themeExpanded && (
               <div
+                className="cm-accordion-reveal"
                 style={{
                   marginTop: 6,
                   marginBottom: 6,
@@ -565,6 +566,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }}
           >
             <div
+              key={`${settings.boardTheme}-${settings.pieceStyle}`}
+              className="cm-preview-pop"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(5, 1fr)',
@@ -764,6 +767,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {installExpanded && (
               <div
+                className="cm-accordion-reveal"
                 style={{
                   marginTop: 6,
                   marginBottom: 8,

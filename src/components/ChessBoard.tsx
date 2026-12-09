@@ -831,12 +831,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     </>
                   )}
 
-                  {/* Transient landing wave for cinematic / bouncy / warp moves */}
+                  {/* Transient landing wave for smooth / cinematic / bouncy / warp moves */}
                   {activeMoveAnim &&
                     activeMoveAnim.to === sq &&
-                    (animationStyle === 'cinematic' ||
-                      animationStyle === 'bouncy' ||
-                      animationStyle === 'warp') && (
+                    animationStyle !== 'off' &&
+                    animationStyle !== 'snappy' && (
                       <div
                         key={`land-${activeMoveAnim.key}`}
                         className={`move-land-ring-fx is-${animationStyle}`}

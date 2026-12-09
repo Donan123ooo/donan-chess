@@ -794,8 +794,8 @@ body,
 }
 
 .piece-selected {
-  transform: translateY(-4px) scale(1.09);
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.42));
+  transform: translateY(-3px) scale(1.08);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.42));
   z-index: 6;
 }
 
@@ -910,6 +910,11 @@ body,
 
 .move-land-ring-fx.is-bouncy {
   border-color: rgba(129, 182, 76, 0.85);
+}
+
+.move-land-ring-fx.is-smooth {
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  animation: moveLandRing 280ms ease-out forwards;
 }
 
 .piece-promo-anim {
@@ -1757,7 +1762,7 @@ html.liquid-glass .glass-modal-card {
   height: 18px;
   border-radius: 50%;
   background: #94a3b8;
-  transition: transform 0.16s ease, background-color 0.16s ease;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease;
 }
 
 .cm-switch.is-on .cm-switch-thumb {
@@ -2025,4 +2030,378 @@ html.liquid-glass .glass-modal-card {
   font-weight: 600;
   color: #dbeafe;
   text-align: left;
+}
+
+/* =====================================================
+   SMOOTH 60FPS GPU MOBILE ANIMATIONS SUITE
+   ===================================================== */
+@keyframes cmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cmBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cmSlideUpSoft {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cmModalSpring {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cmPushSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cmAccordionReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes cmCrestFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes cmBoardBreathe {
+  0% { transform: scale(1); opacity: 0.92; }
+  100% { transform: scale(1.035); opacity: 1; }
+}
+
+@keyframes cmOwlBob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+
+@keyframes cmProgressShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes cmCrestRadar {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes cmTipFade {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cmBoardFadeIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cmTurnGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(168, 210, 248, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(168, 210, 248, 0);
+  }
+}
+
+@keyframes cmBotThinkPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(126, 196, 248, 0.55);
+  }
+  50% {
+    transform: scale(1.07);
+    box-shadow: 0 0 0 8px rgba(126, 196, 248, 0);
+  }
+}
+
+@keyframes cmQuotePop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cmMoveChipPop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cm-accordion-reveal {
+  animation: cmAccordionReveal 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top center;
+}
+
+.cm-preview-pop {
+  animation: cmBoardFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cm-tip-fade {
+  animation: cmTipFade 360ms ease-out both;
+}
+
+.cm-queue-overlay {
+  animation: cmBackdropIn 200ms ease-out both;
+}
+
+.cm-queue-card {
+  animation: cmModalSpring 340ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+}
+
+.cm-queue-crest::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid rgba(168, 210, 248, 0.48);
+  animation: cmCrestRadar 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.cm-queue-tip-card {
+  animation: cmSlideUpSoft 360ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.cm-primary-sky-btn,
+.cm-queue-cancel-btn {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, filter 160ms ease;
+}
+
+.cm-primary-sky-btn:active,
+.cm-queue-cancel-btn:active {
+  transform: scale(0.95);
+}
+
+.player-bar-quote {
+  animation: cmQuotePop 260ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
+  transform-origin: top left;
+}
+
+.mobile-cm-move-chip {
+  animation: cmMoveChipPop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@media (max-width: 860px) {
+  .mobile-home-overlay {
+    animation: cmFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mobile-home-knight-crest {
+    animation: cmCrestFloat 3.6s ease-in-out infinite;
+  }
+
+  .mobile-home-hero-text {
+    animation: cmSlideUpSoft 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .mobile-home-board-bg {
+    animation: cmBoardBreathe 7s ease-in-out infinite alternate;
+  }
+
+  .mobile-home-tile {
+    -webkit-tap-highlight-color: transparent;
+    animation: cmSlideUpSoft 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms ease, box-shadow 160ms ease;
+  }
+  .mobile-home-tile:nth-child(1) { animation-delay: 40ms; }
+  .mobile-home-tile:nth-child(2) { animation-delay: 90ms; }
+  .mobile-home-tile:nth-child(3) { animation-delay: 140ms; }
+  .mobile-home-tile:nth-child(4) { animation-delay: 190ms; }
+  .mobile-home-tile:active {
+    transform: scale(0.95);
+  }
+
+  .mobile-home-learn-card {
+    -webkit-tap-highlight-color: transparent;
+    animation: cmSlideUpSoft 360ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+    transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), background 160ms ease;
+  }
+  .mobile-home-learn-card:active {
+    transform: scale(0.97);
+  }
+
+  .mobile-home-owl {
+    animation: cmOwlBob 3.2s ease-in-out infinite;
+  }
+
+  .mobile-home-progress-fill {
+    background-size: 200% 100% !important;
+    animation: cmProgressShimmer 2.8s linear infinite;
+  }
+
+  .mobile-home-bottom-btn {
+    -webkit-tap-highlight-color: transparent;
+    animation: cmSlideUpSoft 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 150ms ease;
+  }
+  .mobile-home-bottom-btn:nth-child(1) { animation-delay: 260ms; }
+  .mobile-home-bottom-btn:nth-child(2) { animation-delay: 310ms; }
+  .mobile-home-bottom-btn:active {
+    transform: scale(0.95);
+  }
+
+  .cm-modal-backdrop {
+    animation: cmBackdropIn 180ms ease-out both;
+  }
+
+  .cm-modal-card {
+    animation: cmModalSpring 320ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
+  }
+
+  .cm-subscreen,
+  .settings-modal-card {
+    animation: cmPushSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cm-lesson-row,
+  .cm-friend-card,
+  .cm-fab-btn,
+  .cm-filter-pill {
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease;
+  }
+  .cm-lesson-row:active,
+  .cm-friend-card:active,
+  .cm-fab-btn:active,
+  .cm-filter-pill:active {
+    transform: scale(0.96);
+  }
+
+  .mobile-cm-game-header {
+    animation: cmFadeIn 200ms ease-out both;
+  }
+
+  .mobile-cm-move-row {
+    animation: cmFadeIn 240ms ease-out 40ms both;
+  }
+
+  .mobile-cm-restart-btn {
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 150ms ease;
+  }
+  .mobile-cm-restart-btn:active {
+    transform: scale(0.9) rotate(-40deg);
+  }
+
+  .mobile-cm-inline-actions button,
+  .mobile-cm-pill-btn,
+  .mobile-cm-back-btn {
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), color 150ms ease, background-color 150ms ease;
+  }
+  .mobile-cm-inline-actions button:active,
+  .mobile-cm-pill-btn:active,
+  .mobile-cm-back-btn:active {
+    transform: scale(0.9);
+  }
+
+  .app-shell.mobile-board-focused .board-stage-slot {
+    animation: cmBoardFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .mobile-cm-player-card {
+    animation: cmSlideUpSoft 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .player-bar.is-active-turn .player-bar-avatar > div,
+  .player-bar.is-active-turn .mobile-cm-bot-crest {
+    animation: cmTurnGlow 2.1s ease-in-out infinite;
+  }
+
+  .mobile-cm-bot-crest.is-thinking {
+    animation: cmBotThinkPulse 1.15s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-home-overlay,
+  .mobile-home-knight-crest,
+  .mobile-home-hero-text,
+  .mobile-home-board-bg,
+  .mobile-home-tile,
+  .mobile-home-learn-card,
+  .mobile-home-owl,
+  .mobile-home-progress-fill,
+  .mobile-home-bottom-btn,
+  .cm-modal-backdrop,
+  .cm-modal-card,
+  .cm-subscreen,
+  .settings-modal-card,
+  .cm-accordion-reveal,
+  .cm-preview-pop,
+  .cm-tip-fade,
+  .cm-queue-overlay,
+  .cm-queue-card,
+  .cm-queue-crest::after,
+  .cm-queue-tip-card,
+  .mobile-cm-game-header,
+  .mobile-cm-move-row,
+  .mobile-cm-move-chip,
+  .app-shell.mobile-board-focused .board-stage-slot,
+  .mobile-cm-player-card,
+  .player-bar.is-active-turn .player-bar-avatar > div,
+  .player-bar.is-active-turn .mobile-cm-bot-crest,
+  .mobile-cm-bot-crest.is-thinking,
+  .player-bar-quote {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -2353,6 +2353,7 @@ export function App() {
                               <button
                                 key={mv.ply}
                                 type="button"
+                                className="mobile-cm-move-chip"
                                 onClick={() => setPlyFn(mv.ply)}
                                 style={{
                                   border: 'none',

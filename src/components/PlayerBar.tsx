@@ -50,7 +50,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
   return (
     <div
-      className={`player-bar ${className}`}
+      className={`player-bar ${isActiveTurn ? 'is-active-turn' : ''} ${isThinking ? 'is-thinking' : ''} ${className}`}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -69,7 +69,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <span className="desktop-only">
                 <BotAvatar bot={bot} size={38} rounded={6} />
               </span>
-              <span className="mobile-only mobile-cm-bot-crest">
+              <span className={`mobile-only mobile-cm-bot-crest ${isThinking ? 'is-thinking' : ''}`}>
                 <Cpu size={24} color="#0e2235" />
               </span>
             </>

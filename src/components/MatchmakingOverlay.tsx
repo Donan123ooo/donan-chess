@@ -166,7 +166,7 @@ export const MatchmakingOverlay: React.FC<MatchmakingOverlayProps> = ({
         </div>
 
         {/* Animated misty 8x8 board */}
-        <div className="cm-queue-board" aria-hidden="true">
+        <div key={boardIdx} className="cm-queue-board cm-preview-pop" aria-hidden="true">
           {Array.from({ length: 64 }).map((_, idx) => {
             const r = Math.floor(idx / 8);
             const c = idx % 8;
@@ -229,7 +229,7 @@ export const MatchmakingOverlay: React.FC<MatchmakingOverlayProps> = ({
         <div className="cm-queue-tip-icon" aria-hidden="true">
           <Lightbulb size={22} color="#a8d2f8" />
         </div>
-        <p className="cm-queue-tip-text">{activeTip}</p>
+        <p key={tipIdx} className="cm-queue-tip-text cm-tip-fade">{activeTip}</p>
       </div>
     </div>
   );

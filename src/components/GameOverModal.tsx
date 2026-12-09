@@ -66,6 +66,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
   return (
     <div
+      className="cm-modal-backdrop"
       style={{
         position: 'absolute',
         inset: 0,
@@ -80,6 +81,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
       onClick={onClose}
     >
       <div
+        className="cm-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
@@ -87,6 +89,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           background: 'var(--bg-panel)',
           color: 'var(--text-primary)',
           borderRadius: 10,
+          padding: 0,
           overflow: 'hidden',
           boxShadow: '0 18px 44px rgba(0, 0, 0, 0.65)',
           border: '1px solid var(--border-strong)',

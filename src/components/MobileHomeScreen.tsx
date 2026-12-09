@@ -111,7 +111,7 @@ const BACKDROP_PIECES: Record<string, { type: PieceType; color: PieceColor }> = 
 };
 
 const OwlMascot: React.FC = () => (
-  <svg viewBox="0 0 64 64" width={46} height={46} style={{ flexShrink: 0 }} aria-hidden="true">
+  <svg viewBox="0 0 64 64" width={46} height={46} className="mobile-home-owl" style={{ flexShrink: 0 }} aria-hidden="true">
     <polygon points="15,20 20,8 28,17" fill="#4f94d4" />
     <polygon points="49,20 44,8 36,17" fill="#4f94d4" />
     <ellipse cx="32" cy="36" rx="20" ry="22" fill="#4f94d4" />
@@ -403,11 +403,12 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
             }}
           >
             <div
+              className="mobile-home-progress-fill"
               style={{
                 width: `${Math.max(8, progressPct)}%`,
                 height: '100%',
                 borderRadius: 999,
-                background: 'linear-gradient(90deg, #60a5fa, #93c5fd)',
+                background: 'linear-gradient(90deg, #60a5fa 0%, #bae6fd 50%, #60a5fa 100%)',
               }}
             />
           </div>
