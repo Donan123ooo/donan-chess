@@ -661,12 +661,17 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     }
   }
 
+  let lobbyBroadcastTimer = null;
   function broadcastLobbyUpdate() {
-    broadcastAll({
-      type: 'lobby_update',
-      onlinePlayers: getOnlinePlayersList(),
-      openRooms: getOpenRoomsList(),
-    });
+    if (lobbyBroadcastTimer) return;
+    lobbyBroadcastTimer = setTimeout(() => {
+      lobbyBroadcastTimer = null;
+      broadcastAll({
+        type: 'lobby_update',
+        onlinePlayers: getOnlinePlayersList(),
+        openRooms: getOpenRoomsList(),
+      });
+    }, 150);
   }
 
   function serializeRoomForMatch(room) {
@@ -1204,6 +1209,11 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
 
     const parsedUrl = new URL(req.url || '/', `http://localhost:${port}`);
     const urlPath = parsedUrl.pathname;
+
+    if (urlPath === '/api/ping') {
+      sendJson(res, 200, { ok: true, t: Date.now() });
+      return;
+    }
 
     if (urlPath === '/api/health') {
       sendJson(res, 200, {
@@ -2071,8 +2081,12 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
       }
       if (fs.existsSync(filePath)) {
         const ext = path.extname(filePath).toLowerCase();
+        const cacheHeader = urlPath.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache';
         res.writeHead(200, {
           'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Cache-Control': cacheHeader,
           'Access-Control-Allow-Origin': '*',
         });
         fs.createReadStream(filePath).pipe(res);
@@ -2084,7 +2098,19 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     res.end('Donan Chess Multiplayer Server running');
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  server.on('connection', (socket) => {
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 15_000);
+  });
+
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    perMessageDeflate: false,
+    maxPayload: 256 * 1024,
+  });
 
   function broadcastAllSockets(payload) {
     const json = JSON.stringify(payload);
@@ -2114,7 +2140,8 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     }
   }, 20_000);
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    req?.socket?.setNoDelay?.(true);
     let authedUserId = null;
     ws.isAlive = true;
     ws.on('pong', () => {
@@ -2744,6 +2771,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
   });
 
   server.on('close', () => {
+    if (lobbyBroadcastTimer) clearTimeout(lobbyBroadcastTimer);
     clearInterval(clockInterval);
     clearInterval(pingInterval);
     stopPublicTunnel();
@@ -2755,6 +2783,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
   });
 
   const gracefulShutdown = async () => {
+    if (lobbyBroadcastTimer) clearTimeout(lobbyBroadcastTimer);
     clearInterval(clockInterval);
     clearInterval(pingInterval);
     stopPublicTunnel();

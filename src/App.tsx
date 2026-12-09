@@ -411,6 +411,12 @@ export function App() {
   const onlineMatchRef = useRef(onlineMatch);
   onlineMatchRef.current = onlineMatch;
   const pendingJoinCodeRef = useRef<string | null>(null);
+  const optimisticOnlineMoveRef = useRef<{
+    roomId: string;
+    ply: number;
+    from: string;
+    to: string;
+  } | null>(null);
   const matchmakingQueueRef = useRef(matchmakingQueue);
   matchmakingQueueRef.current = matchmakingQueue;
   const pendingMatchmakingRef = useRef<{ timeControlId: string; isRated: boolean } | null>(null);
@@ -567,6 +573,7 @@ export function App() {
           if (ev.activeMatch && ev.user) {
             const m = ev.activeMatch;
             const myColor: PieceColor = m.white.id === ev.user.id ? 'w' : 'b';
+            optimisticOnlineMoveRef.current = null;
             setMatchmakingQueue(null);
             pendingMatchmakingRef.current = null;
             setOnlineMatch(m);
@@ -641,6 +648,7 @@ export function App() {
         setInQueueTimeId(null);
         setMatchmakingQueue(null);
         pendingMatchmakingRef.current = null;
+        optimisticOnlineMoveRef.current = null;
         setIncomingChallenges([]);
         setOnlineMatch(m);
         setOnlineMoves(m.moves);
@@ -663,6 +671,16 @@ export function App() {
       } else if (ev.type === 'game_move_applied') {
         const curr = onlineMatchRef.current;
         if (!curr || curr.roomId !== ev.roomId) return;
+        const opt = optimisticOnlineMoveRef.current;
+        const isEchoOfOptimistic =
+          Boolean(opt) &&
+          opt!.roomId === ev.roomId &&
+          opt!.ply === ev.move.ply &&
+          opt!.from === ev.move.from &&
+          opt!.to === ev.move.to;
+        if (opt && (isEchoOfOptimistic || ev.move.ply >= opt.ply)) {
+          optimisticOnlineMoveRef.current = null;
+        }
         setOnlineMatch((prev) =>
           prev
             ? {
@@ -675,7 +693,11 @@ export function App() {
             : null,
         );
         setOnlineMoves((prev) => {
-          const next = [...prev, ev.move];
+          const idx = prev.findIndex((m) => m.ply === ev.move.ply);
+          const next =
+            idx >= 0
+              ? prev.map((m, i) => (i === idx ? ev.move : m))
+              : [...prev, ev.move];
           setOnlineViewPly(next.length);
           return next;
         });
@@ -683,8 +705,11 @@ export function App() {
         setOnlineBlackClockMs(ev.blackClockMs);
         setOnlineDrawOffer(false);
         setOnlineConfirmResign(false);
-        playSoundForMove(ev.move, ev.inCheck);
+        if (!isEchoOfOptimistic) {
+          playSoundForMove(ev.move, ev.inCheck);
+        }
       } else if (ev.type === 'game_over') {
+        optimisticOnlineMoveRef.current = null;
         const curr = onlineMatchRef.current;
         if (!curr || curr.roomId !== ev.roomId) return;
         const uid = onlineUserRef.current?.id;
@@ -1590,14 +1615,24 @@ export function App() {
     }, 320);
   }, []);
 
-  // Load puzzle #0 when entering puzzles for first time
+  const findNextUnsolvedPuzzleIndex = useCallback((startIdx: number, solvedIds: string[]) => {
+    if (PUZZLES.length === 0) return 0;
+    const solvedSet = new Set(solvedIds);
+    for (let offset = 0; offset < PUZZLES.length; offset++) {
+      const idx = (startIdx + offset) % PUZZLES.length;
+      if (!solvedSet.has(PUZZLES[idx].id)) return idx;
+    }
+    return startIdx % PUZZLES.length;
+  }, []);
+
+  // Load first unsolved puzzle when entering puzzles for first time
   const puzzleLoadedOnce = useRef(false);
   useEffect(() => {
     if (mode === 'puzzles' && !puzzleLoadedOnce.current) {
       puzzleLoadedOnce.current = true;
-      loadPuzzle(0);
+      loadPuzzle(findNextUnsolvedPuzzleIndex(0, profile.solvedPuzzles));
     }
-  }, [mode, loadPuzzle]);
+  }, [mode, loadPuzzle, findNextUnsolvedPuzzleIndex, profile.solvedPuzzles]);
 
   // Handle move in Puzzle mode
   const handlePuzzleMove = (from: string, to: string, promotion?: PieceType): boolean => {
@@ -2473,6 +2508,40 @@ export function App() {
                     try {
                       const res = ch.move({ from, to, promotion: promo });
                       if (!res) return false;
+                      const nextPly = onlineMoves.length + 1;
+                      const optMove: MoveRecord = {
+                        ply: nextPly,
+                        san: res.san,
+                        from: res.from,
+                        to: res.to,
+                        fen: ch.fen(),
+                        color: res.color,
+                        piece: res.piece,
+                        captured: res.captured,
+                        promotion: res.promotion as PieceType | undefined,
+                        flags: res.flags,
+                      };
+                      optimisticOnlineMoveRef.current = {
+                        roomId: onlineMatch.roomId,
+                        ply: nextPly,
+                        from: res.from,
+                        to: res.to,
+                      };
+                      setOnlineMatch((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              fen: ch.fen(),
+                              turn: ch.turn(),
+                            }
+                          : null,
+                      );
+                      setOnlineMoves((prev) => {
+                        const next = [...prev, optMove];
+                        setOnlineViewPly(next.length);
+                        return next;
+                      });
+                      playSoundForMove(optMove, ch.inCheck());
                       onlineClient.sendMove(onlineMatch.roomId, from, to, promo);
                       return true;
                     } catch {
@@ -2710,7 +2779,9 @@ export function App() {
                         <button
                           type="button"
                           className="mobile-cm-mini-btn"
-                          onClick={() => loadPuzzle((puzzleIndex + 1) % PUZZLES.length)}
+                          onClick={() =>
+                            loadPuzzle(findNextUnsolvedPuzzleIndex((puzzleIndex + 1) % PUZZLES.length, profile.solvedPuzzles))
+                          }
                           title={t(lang, 'nextPuzzle')}
                         >
                           <ChevronRight size={15} />
@@ -3185,7 +3256,9 @@ export function App() {
                 setPuzzleAttemptClean(false);
               }}
               onRetry={() => loadPuzzle(puzzleIndex)}
-              onNextPuzzle={() => loadPuzzle((puzzleIndex + 1) % PUZZLES.length)}
+              onNextPuzzle={() =>
+                loadPuzzle(findNextUnsolvedPuzzleIndex((puzzleIndex + 1) % PUZZLES.length, profile.solvedPuzzles))
+              }
               onSelectPuzzle={(idx) => loadPuzzle(idx)}
             />
           )}

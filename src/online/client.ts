@@ -264,6 +264,8 @@ class OnlineClient {
   private ws: WebSocket | null = null;
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
+  private warmupPingTimer: number | null = null;
+  private pingSentPerf = new Map<number, number>();
   private lastPongAt = Date.now();
   private reconnectAttempt = 0;
   private manualClose = false;
@@ -420,15 +422,37 @@ class OnlineClient {
       window.clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
+    if (this.warmupPingTimer !== null) {
+      window.clearTimeout(this.warmupPingTimer);
+      this.warmupPingTimer = null;
+    }
+    this.pingSentPerf.clear();
+  }
+
+  private sendPing(): void {
+    const ts = Date.now();
+    this.pingSentPerf.set(ts, performance.now());
+    if (this.pingSentPerf.size > 16) {
+      const oldest = this.pingSentPerf.keys().next().value;
+      if (oldest !== undefined) this.pingSentPerf.delete(oldest);
+    }
+    this.send({ type: 'ping', ts });
   }
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.lastPongAt = Date.now();
-    this.send({ type: 'ping', ts: Date.now() });
+    this.sendPing();
+    // Follow-up warm-up ping once TLS + WebSocket handshake settle
+    this.warmupPingTimer = window.setTimeout(() => {
+      this.warmupPingTimer = null;
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.sendPing();
+      }
+    }, 1500);
     this.pingTimer = window.setInterval(() => {
       if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-      if (Date.now() - this.lastPongAt > 25_000) {
+      if (Date.now() - this.lastPongAt > 18_000) {
         // Stale connection — force fast reconnect
         try {
           this.ws.close();
@@ -437,8 +461,8 @@ class OnlineClient {
         }
         return;
       }
-      this.send({ type: 'ping', ts: Date.now() });
-    }, 10_000);
+      this.sendPing();
+    }, 8_000);
   }
 
   public connect(username: string, flag = '🇻🇳', avatar?: UserAvatar): void {
@@ -504,7 +528,17 @@ class OnlineClient {
           if (data.type === 'pong') {
             this.lastPongAt = Date.now();
             if (typeof data.ts === 'number') {
-              this.setLatency(Math.max(1, Date.now() - data.ts));
+              const sentPerf = this.pingSentPerf.get(data.ts);
+              this.pingSentPerf.delete(data.ts);
+              const sample =
+                sentPerf !== undefined
+                  ? Math.max(1, Math.round(performance.now() - sentPerf))
+                  : Math.max(1, Date.now() - data.ts);
+              const smoothed =
+                this.latencyMs === null
+                  ? sample
+                  : Math.max(1, Math.round(this.latencyMs * 0.65 + sample * 0.35));
+              this.setLatency(smoothed);
             }
             return;
           }
@@ -546,7 +580,7 @@ class OnlineClient {
           if (this.reconnectAttempt % 3 === 0) {
             void this.autoDiscoverAndConnect();
           }
-          const delay = Math.min(6000, 900 * Math.pow(1.5, Math.min(5, this.reconnectAttempt)));
+          const delay = Math.min(5000, 500 * Math.pow(1.5, Math.min(5, this.reconnectAttempt)));
           this.reconnectTimer = window.setTimeout(() => {
             this.connect(this.authInfo.username, this.authInfo.flag, this.authInfo.avatar);
           }, delay);
