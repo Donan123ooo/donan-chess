@@ -77,10 +77,11 @@ npm run build:aab            # Build signed Google Play AAB (PowerShell)
 
 ## 4. Engineering Conventions & Collaboration Rules
 
-1. **Always verify before committing**: Run `npm run build` (`tsc --noEmit && vite build`) and ensure zero TypeScript or bundle errors.
+1. **Always verify before committing**: Run `npm run build` (`tsc --noEmit && vite build`) and ensure zero TypeScript or bundle errors. Run `npm run test:security` after touching `server/` (boots a real server on a temp data dir and checks headers, password policy and rate limiting).
 2. **Keep mobile UI consistent**: Use the unified `checkmate-navy` palette and GPU-friendly (`transform` / `opacity`) animations; do not reintroduce removed legacy mobile chrome (`MobileBottomNav` / `MobileMoveStrip`).
 3. **Engine safety**: Keep native Stockfish `Hash` (`32 MB`) and `Threads` (`1`) bounded on constrained environments (`process.env.RENDER` or `< 2 GB` RAM) so Render Free Tier stays well under the 512 MB limit.
 4. **Never commit secrets or large binaries**: `.gitignore` already excludes `server/bin/`, `server/data/`, `dist/`, `dist-app/`, `.env.production`, `.env.local`, and `android/*.keystore`.
-5. **AI Handoff Protocol (Antigravity ↔ Claude Code)**:
+5. **Ship APK + EXE with every feature**: after a feature lands and `npm run build` passes, rebuild and publish the installables with `npm run release:apps` (signed APK → `dist-app/DonanChess-Android.apk`, portable EXE → `dist-app/DonanChess-Portable.exe`, then `scripts/publish-apps.mjs` uploads both with `--clobber` to the latest GitHub Release so `/download/android` and `/download/windows` serve the new build). The signing keystore is gitignored — in a fresh worktree copy it from the main checkout's `android/donan-chess-release.keystore` before building.
+6. **AI Handoff Protocol (Antigravity ↔ Claude Code)**:
    - Update `HANDOFF.md` with what changed, verification results, and pending items, then `git commit` before handing off.
    - Note: If Claude App opens inside a Git **worktree** (e.g. `claude/...`), run `git merge main` or switch to `main` first if `main` has newer commits.

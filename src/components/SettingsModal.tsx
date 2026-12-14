@@ -176,8 +176,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 
-  const PIECE_STYLES: PieceStyle[] = ['neo', 'classic', 'minimal', 'royal', 'neon', 'wood', 'crystal', 'pixel'];
-  const ANIM_STYLES: AnimationStyle[] = ['snappy', 'smooth', 'cinematic', 'bouncy', 'warp', 'off'];
+  const PIECE_STYLES: PieceStyle[] = [
+    'neo',
+    'classic',
+    'minimal',
+    'royal',
+    'neon',
+    'wood',
+    'crystal',
+    'pixel',
+    'emerald',
+    'onyx',
+    'glacier',
+    'sakura',
+  ];
+  const ANIM_STYLES: AnimationStyle[] = [
+    'snappy',
+    'smooth',
+    'cinematic',
+    'bouncy',
+    'warp',
+    'float',
+    'ripple',
+    'zoom',
+    'off',
+  ];
 
   return (
     <div

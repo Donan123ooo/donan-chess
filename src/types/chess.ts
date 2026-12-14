@@ -36,7 +36,11 @@ export type BoardThemeId =
   | 'gold-obsidian'
   | 'neon-cyber'
   | 'coral-sunset'
-  | 'liquid-glass';
+  | 'liquid-glass'
+  | 'mint-breeze'
+  | 'amber-dunes'
+  | 'rosewood'
+  | 'olive-grove';
 
 export type PieceStyle =
   | 'neo'
@@ -46,9 +50,22 @@ export type PieceStyle =
   | 'neon'
   | 'wood'
   | 'crystal'
-  | 'pixel';
+  | 'pixel'
+  | 'emerald'
+  | 'onyx'
+  | 'glacier'
+  | 'sakura';
 export type CoordMode = 'inside' | 'outside' | 'none';
-export type AnimationStyle = 'snappy' | 'smooth' | 'cinematic' | 'bouncy' | 'warp' | 'off';
+export type AnimationStyle =
+  | 'snappy'
+  | 'smooth'
+  | 'cinematic'
+  | 'bouncy'
+  | 'warp'
+  | 'float'
+  | 'ripple'
+  | 'zoom'
+  | 'off';
 export type LiquidGlassIntensity = 'subtle' | 'vivid';
 export type Language = 'vi' | 'en';
 

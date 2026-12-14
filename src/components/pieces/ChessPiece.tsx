@@ -85,6 +85,40 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
     detailStroke = isWhite ? '#64748b' : '#94a3b8';
     strokeWidth = 2;
     svgFilter = 'drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.38))';
+  } else if (style === 'emerald') {
+    fillMain = `url(#${mainGradId})`;
+    fillAccent = `url(#${accentGradId})`;
+    strokeMain = isWhite ? '#0f5132' : '#6ee7b7';
+    detailStroke = isWhite ? '#15803d' : '#a7f3d0';
+    strokeWidth = 2.05;
+    svgFilter = isWhite
+      ? 'drop-shadow(0 2px 2.5px rgba(6, 95, 70, 0.4))'
+      : 'drop-shadow(0 0 5px rgba(52, 211, 153, 0.55))';
+  } else if (style === 'onyx') {
+    fillMain = `url(#${mainGradId})`;
+    fillAccent = `url(#${accentGradId})`;
+    strokeMain = isWhite ? '#3a3d46' : '#c9ced8';
+    detailStroke = isWhite ? '#8a7a45' : '#f6c436';
+    strokeWidth = 2.05;
+    svgFilter = 'drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55))';
+  } else if (style === 'glacier') {
+    fillMain = `url(#${mainGradId})`;
+    fillAccent = `url(#${accentGradId})`;
+    strokeMain = isWhite ? '#0e7490' : '#67e8f9';
+    detailStroke = isWhite ? '#0891b2' : '#a5f3fc';
+    strokeWidth = 1.95;
+    svgFilter = isWhite
+      ? 'drop-shadow(0 2px 3px rgba(14, 116, 144, 0.3))'
+      : 'drop-shadow(0 0 5px rgba(103, 232, 249, 0.5))';
+  } else if (style === 'sakura') {
+    fillMain = `url(#${mainGradId})`;
+    fillAccent = `url(#${accentGradId})`;
+    strokeMain = isWhite ? '#9d3c62' : '#f9a8c8';
+    detailStroke = isWhite ? '#be185d' : '#fbcfe8';
+    strokeWidth = 2;
+    svgFilter = isWhite
+      ? 'drop-shadow(0 2px 2.5px rgba(157, 60, 98, 0.35))'
+      : 'drop-shadow(0 0 5px rgba(244, 114, 182, 0.5))';
   }
 
   const renderPixelPiece = () => {
@@ -274,6 +308,58 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
             <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={isWhite ? '#bae6fd' : '#6366f1'} />
               <stop offset="100%" stopColor={isWhite ? '#38bdf8' : '#312e81'} />
+            </linearGradient>
+          </>
+        )}
+        {style === 'emerald' && (
+          <>
+            <linearGradient id={mainGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#ffffff' : '#0b3b2e'} />
+              <stop offset="52%" stopColor={isWhite ? '#d1fae5' : '#052e24'} />
+              <stop offset="100%" stopColor={isWhite ? '#6ee7b7' : '#021a14'} />
+            </linearGradient>
+            <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#a7f3d0' : '#0f5c47'} />
+              <stop offset="100%" stopColor={isWhite ? '#34d399' : '#062b21'} />
+            </linearGradient>
+          </>
+        )}
+        {style === 'onyx' && (
+          <>
+            <linearGradient id={mainGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#ffffff' : '#34373f'} />
+              <stop offset="52%" stopColor={isWhite ? '#e6e8ec' : '#191b21'} />
+              <stop offset="100%" stopColor={isWhite ? '#b9bdc6' : '#07080b'} />
+            </linearGradient>
+            <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#d5d8de' : '#23252b'} />
+              <stop offset="100%" stopColor={isWhite ? '#a9adb6' : '#0a0b0e'} />
+            </linearGradient>
+          </>
+        )}
+        {style === 'glacier' && (
+          <>
+            <linearGradient id={mainGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#ffffff' : '#1b3b4d'} />
+              <stop offset="50%" stopColor={isWhite ? '#e0f7ff' : '#0b2533'} />
+              <stop offset="100%" stopColor={isWhite ? '#9ee7ff' : '#04121b'} />
+            </linearGradient>
+            <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#cffafe' : '#0e4d63'} />
+              <stop offset="100%" stopColor={isWhite ? '#67e8f9' : '#082c3c'} />
+            </linearGradient>
+          </>
+        )}
+        {style === 'sakura' && (
+          <>
+            <linearGradient id={mainGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#ffffff' : '#3d1f2b'} />
+              <stop offset="50%" stopColor={isWhite ? '#ffe4ef' : '#24101a'} />
+              <stop offset="100%" stopColor={isWhite ? '#f9a8c8' : '#12070d'} />
+            </linearGradient>
+            <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#fbcfe8' : '#5c2436'} />
+              <stop offset="100%" stopColor={isWhite ? '#f472b6' : '#2a0f18'} />
             </linearGradient>
           </>
         )}

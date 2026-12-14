@@ -57,6 +57,43 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function clientIp(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return `${forwarded || req.socket?.remoteAddress || 'unknown'}|${req.socket?.remoteAddress || ''}`;
+}
+
+const rateBuckets = new Map();
+function rateLimit(key, limit, windowMs) {
+  const now = Date.now();
+  let bucket = rateBuckets.get(key);
+  if (!bucket || now - bucket.start > windowMs) {
+    bucket = { start: now, count: 0 };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (rateBuckets.size > 5000) {
+    for (const [k, b] of rateBuckets) if (now - b.start > windowMs) rateBuckets.delete(k);
+  }
+  return bucket.count > limit;
+}
+
+function applySecurityHeaders(req, res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  }
+}
+
+function isLoopbackRequest(req) {
+  const addr = req.socket?.remoteAddress || '';
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
 function randomCode(len = 6) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = '';
@@ -553,14 +590,33 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     return token;
   }
 
+  function pruneExpiredSessions() {
+    const now = Date.now();
+    let removed = 0;
+    for (const [token, sess] of Object.entries(db.sessions || {})) {
+      if (!sess || !sess.createdAt || now - sess.createdAt > SESSION_TTL_MS) {
+        delete db.sessions[token];
+        removed += 1;
+      }
+    }
+    if (removed) scheduleSave();
+    return removed;
+  }
+
   function getAuthFromReq(req) {
     const authHeader = String(req.headers.authorization || '');
     if (!authHeader.startsWith('Bearer ')) return null;
     const token = authHeader.slice(7).trim();
     const sess = db.sessions[token];
     if (!sess) return null;
+    if (!sess.createdAt || Date.now() - sess.createdAt > SESSION_TTL_MS) {
+      delete db.sessions[token];
+      scheduleSave();
+      return null;
+    }
     const user = db.users[sess.userId];
     if (!user) return null;
+    if (!isAdminUser(user) && (user.banned || db.settings.maintenanceMode)) return null;
     return { token, user };
   }
 
@@ -733,53 +789,6 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
       code = randomCode(6);
     }
     return code;
-  }
-
-  function ensureUser(payload) {
-    const { token, userId, username, flag, avatar } = payload || {};
-    if (token && db.sessions[token]) {
-      const sessUser = db.users[db.sessions[token].userId];
-      if (sessUser) {
-        return hydrateUserShape(sessUser);
-      }
-    }
-    if (userId && db.users[userId]) {
-      const existing = hydrateUserShape(db.users[userId]);
-      if (!existing.handle && username && username.trim()) {
-        existing.username = username.trim().slice(0, 24);
-      }
-      if (!existing.handle && flag) existing.flag = flag;
-      if (!existing.handle && avatar && avatar.emoji && avatar.bg) existing.avatar = avatar;
-      scheduleSave();
-      return existing;
-    }
-
-    const newId = 'u_' + crypto.randomBytes(6).toString('hex');
-    const cleanName = (username && username.trim() ? username.trim() : 'Player').slice(0, 24);
-    const tag = String(1000 + Math.floor(Math.random() * 9000));
-    const initialRatings = { bullet: 800, blitz: 950, rapid: 1050 };
-    const user = {
-      id: newId,
-      username: cleanName,
-      tag,
-      friendCode: createUniqueFriendCode(),
-      flag: flag || '🇻🇳',
-      avatar: avatar && avatar.emoji && avatar.bg ? avatar : { ...DEFAULT_AVATAR },
-      bio: '',
-      ratings: initialRatings,
-      stats: defaultStatsForRatings(initialRatings),
-      ratingHistory: [],
-      recentMatches: [],
-      winStreak: 0,
-      bestWinStreak: 0,
-      friends: [],
-      incomingRequests: [],
-      outgoingRequests: [],
-      createdAt: new Date().toISOString(),
-    };
-    db.users[newId] = user;
-    scheduleSave();
-    return user;
   }
 
   function startMatchBetween(
@@ -982,8 +991,11 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
       return { ok: false, status: 400, code: 'invalid_handle' };
     }
     const password = String(b.password || '');
-    if (password.length < 6) {
+    if (password.length < 8) {
       return { ok: false, status: 400, code: 'weak_password' };
+    }
+    if (password.length > 128) {
+      return { ok: false, status: 400, code: 'invalid_password' };
     }
     if (findUserByHandle(handle)) {
       return { ok: false, status: 409, code: 'handle_taken' };
@@ -1043,7 +1055,15 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     const handle = normalizeHandle(b.handle);
     const password = String(b.password || '');
     const user = handle ? findUserByHandle(handle) : null;
-    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+    if (password.length > 128) {
+      return { ok: false, status: 401, code: 'invalid_credentials' };
+    }
+    if (!user || !user.passwordHash) {
+      // Equalize timing so response speed does not reveal whether a handle exists.
+      verifyPassword(password, `timing-equalizer:${'0'.repeat(128)}`);
+      return { ok: false, status: 401, code: 'invalid_credentials' };
+    }
+    if (!verifyPassword(password, user.passwordHash)) {
       return { ok: false, status: 401, code: 'invalid_credentials' };
     }
     hydrateUserShape(user);
@@ -1201,7 +1221,11 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     }
   }, 500);
 
+  pruneExpiredSessions();
+  setInterval(pruneExpiredSessions, 6 * 60 * 60 * 1000).unref?.();
+
   const server = http.createServer(async (req, res) => {
+    applySecurityHeaders(req, res);
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
@@ -1215,6 +1239,31 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
 
     const parsedUrl = new URL(req.url || '/', `http://localhost:${port}`);
     const urlPath = parsedUrl.pathname;
+
+    const ip = clientIp(req);
+    if (
+      req.method === 'POST' &&
+      (urlPath === '/api/auth/login' || urlPath === '/api/auth/register' || urlPath === '/api/auth/delete-account') &&
+      rateLimit(`auth:${ip}`, 15, 5 * 60 * 1000)
+    ) {
+      sendJson(res, 429, { ok: false, code: 'rate_limited' });
+      return;
+    }
+    if (
+      req.method === 'POST' &&
+      (urlPath === '/api/engine/analyze' || urlPath === '/api/engine/review') &&
+      rateLimit(`engine:${ip}`, 90, 60 * 1000)
+    ) {
+      sendJson(res, 429, { ok: false, code: 'rate_limited' });
+      return;
+    }
+    if (urlPath.startsWith('/api/tunnel/')) {
+      const tunnelAuth = getAuthFromReq(req);
+      if (!isLoopbackRequest(req) && !(tunnelAuth && isAdminUser(tunnelAuth.user))) {
+        sendJson(res, 403, { ok: false, code: 'forbidden' });
+        return;
+      }
+    }
 
     if (urlPath === '/api/ping') {
       sendJson(res, 200, { ok: true, t: Date.now() });
@@ -1466,6 +1515,10 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         const handle = normalizeHandle(body.handle);
         const password = String(body.password || '');
         const target = handle ? findUserByHandle(handle) : null;
+        if (password.length > 128) {
+          sendJson(res, 401, { ok: false, code: 'invalid_credentials' });
+          return;
+        }
         if (!target || !target.passwordHash || !verifyPassword(password, target.passwordHash)) {
           sendJson(res, 401, { ok: false, code: 'invalid_credentials' });
           return;
@@ -2238,9 +2291,13 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
 
     // Serve static build from dist/ when available (Electron & LAN share)
     if (fs.existsSync(DIST_DIR)) {
-      let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-      let filePath = path.join(DIST_DIR, rel);
-      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      const resolved = path.resolve(DIST_DIR, rel);
+      let filePath =
+        resolved === DIST_DIR || resolved.startsWith(DIST_DIR + path.sep)
+          ? resolved
+          : path.join(DIST_DIR, 'index.html');
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         filePath = path.join(DIST_DIR, 'index.html');
       }
       if (fs.existsSync(filePath)) {
@@ -2307,6 +2364,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
   wss.on('connection', (ws, req) => {
     req?.socket?.setNoDelay?.(true);
     let authedUserId = null;
+    let messageBudget = { start: Date.now(), count: 0 };
     ws.isAlive = true;
     ws.on('pong', () => {
       ws.isAlive = true;
@@ -2322,13 +2380,23 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
 
       const type = msg?.type;
 
+      const nowTs = Date.now();
+      if (nowTs - messageBudget.start > 10_000) messageBudget = { start: nowTs, count: 0 };
+      messageBudget.count += 1;
+      if (messageBudget.count > 120 && type !== 'ping') return;
+
       if (type === 'ping') {
         sendToSocket(ws, { type: 'pong', ts: msg.ts, serverTime: Date.now() });
         return;
       }
 
       if (type === 'auth') {
-        const sess = msg.token ? db.sessions[msg.token] : null;
+        let sess = msg.token ? db.sessions[msg.token] : null;
+        if (sess && (!sess.createdAt || Date.now() - sess.createdAt > SESSION_TTL_MS)) {
+          delete db.sessions[msg.token];
+          scheduleSave();
+          sess = null;
+        }
         const candidate = sess ? db.users[sess.userId] : null;
         let user = candidate && candidate.handle && candidate.passwordHash ? hydrateUserShape(candidate) : null;
 

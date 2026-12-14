@@ -81,6 +81,9 @@ const ANIM_DURATION_MS: Record<AnimationStyle, number> = {
   cinematic: 380,
   bouncy: 360,
   warp: 280,
+  float: 320,
+  ripple: 300,
+  zoom: 220,
   off: 0,
 };
 
@@ -749,7 +752,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                           ? 'piece-warp-anim'
                           : animationStyle === 'cinematic'
                             ? 'piece-cinematic-anim'
-                            : 'piece-slide-anim';
+                            : animationStyle === 'float'
+                              ? 'piece-float-anim'
+                              : animationStyle === 'ripple'
+                                ? 'piece-ripple-anim'
+                                : animationStyle === 'zoom'
+                                  ? 'piece-zoom-anim'
+                                  : 'piece-slide-anim';
                   animKey = `${activeMoveAnim.key}-${sq}`;
                 }
               }

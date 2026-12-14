@@ -76,7 +76,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMsg(t(lang, 'err_invalid_handle'));
       return;
     }
-    if (tab === 'register' && password.length < 6) {
+    if (tab === 'register' && password.length < 8) {
       setErrorMsg(t(lang, 'err_weak_password'));
       return;
     }

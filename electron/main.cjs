@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, session, shell } = require('electron');
 
 let mainWindow = null;
 let serverHandle = null;
@@ -28,12 +28,13 @@ async function bootApp() {
     minWidth: 920,
     minHeight: 640,
     title: 'Donan Chess — Play Chess Online',
-    backgroundColor: '#302e2b',
+    backgroundColor: '#0a0f16',
     autoHideMenuBar: true,
     icon: path.join(__dirname, '../public/icon-512.png'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
@@ -50,7 +51,10 @@ async function bootApp() {
   });
 }
 
-app.whenReady().then(bootApp);
+app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  return bootApp();
+});
 
 app.on('window-all-closed', () => {
   if (serverHandle && serverHandle.server) {
