@@ -40,8 +40,7 @@
 - UI redesign verified in browser: new mobile home at `375x812`, desktop shell at `1280x800`, no layout regressions.
 - Local `http://127.0.0.1:3001` API & Browser UI (desktop `1280x800`): **Verified passing** — `Stockfish 19 • SFNNv16` connects at `D20/33 • 3.10M n/s`, D16 Game Review completes cleanly, Key Moments & `Best Move` branching work with 0 console errors.
 - Local Windows `server/bin/stockfish.exe` (98.3 MB, `Stockfish 19`) is installed locally and properly gitignored.
-- **Pending Verification on Cloud**:
-  - **Still not live (2026-12-14)**: after pushing the empty commit `e6866b9` to `main`, `/api/engine/status` kept returning the SPA HTML for ~20 minutes (health check `/api/health` was already OK on the old build). Render is either not auto-deploying or the build is failing — inspect **Events / Build Logs** on Render Dashboard (`srv-dcbtjnsipgvc7388pj6g`). Expected result once fixed: `{ ok: true, available: true, engineName: "Stockfish 19" }`.
+- **Cloud (Render) — Verified live (2026-12-14)**: `/api/engine/status` now returns `{ ok: true, available: true, engineName: "Stockfish 19", mode: "native-sf19", threads: 1, hashMb: 32 }` and `/api/health` shows `persistenceMode: "postgres"`. The earlier stale build cleared on its own; new pushes deploy normally (UI build `8af638a` served, later commits follow within minutes).
   - Note: `install-stockfish.mjs` re-downloads the ~78 MB archive on every build (no cache check), which lengthens Render builds.
 
 ---
