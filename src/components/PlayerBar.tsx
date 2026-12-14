@@ -70,7 +70,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 <BotAvatar bot={bot} size={38} rounded={6} />
               </span>
               <span className={`mobile-only mobile-cm-bot-crest ${isThinking ? 'is-thinking' : ''}`}>
-                <Cpu size={24} color="#0e2235" />
+                <Cpu size={24} color="#0a1620" />
               </span>
             </>
           ) : avatar ? (
@@ -127,7 +127,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               </span>
             )}
             {rating !== undefined && !isBot && (
-              <Shield size={13} color="#a8d2f8" className="mobile-only" style={{ flexShrink: 0 }} />
+              <Shield size={13} color="#5eead4" className="mobile-only" style={{ flexShrink: 0 }} />
             )}
             {flag && <span className="desktop-only" style={{ fontSize: 13.5, lineHeight: 1, flexShrink: 0 }}>{flag}</span>}
             {isThinking && (

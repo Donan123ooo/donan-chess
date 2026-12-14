@@ -227,7 +227,7 @@ export const MatchmakingOverlay: React.FC<MatchmakingOverlayProps> = ({
       {/* Bottom rotating Chess Tip card */}
       <div className="cm-queue-tip-card">
         <div className="cm-queue-tip-icon" aria-hidden="true">
-          <Lightbulb size={22} color="#a8d2f8" />
+          <Lightbulb size={22} color="#5eead4" />
         </div>
         <p key={tipIdx} className="cm-queue-tip-text cm-tip-fade">{activeTip}</p>
       </div>

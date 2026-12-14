@@ -511,8 +511,8 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
         <div
           style={{
             padding: '14px 14px 12px',
-            background: 'linear-gradient(180deg, #132c44 0%, #0f2438 100%)',
-            borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
+            background: 'linear-gradient(180deg, #101d29 0%, #0f2438 100%)',
+            borderBottom: '1px solid rgba(167, 243, 208, 0.16)',
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
@@ -582,8 +582,8 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
           <div
             style={{
               width: '100%',
-              background: '#132c44',
-              border: '1px solid rgba(147, 197, 253, 0.2)',
+              background: '#101d29',
+              border: '1px solid rgba(167, 243, 208, 0.2)',
               borderRadius: 16,
               padding: '18px 16px',
               display: 'flex',
@@ -593,7 +593,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({
               gap: 10,
             }}
           >
-            <Lock size={22} color="#a8d2f8" />
+            <Lock size={22} color="#5eead4" />
             <div style={{ fontSize: 14.5, fontWeight: 800, color: '#ffffff' }}>
               {t(lang, 'onlineLoginGateTitle')}
             </div>

@@ -7,7 +7,6 @@ import {
   Contrast,
   Cpu,
   Crown,
-  Globe,
   GraduationCap,
   Info,
   LogIn,
@@ -31,7 +30,6 @@ import type {
   OnlineUserSummary,
   PieceColor,
   PieceStyle,
-  PieceType,
   RatingCategory,
 } from '../types/chess';
 import { BOTS } from '../data/bots';
@@ -74,41 +72,6 @@ interface MobileHomeScreenProps {
 }
 
 type HomeSubView = 'none' | 'online-setup' | 'bot-setup' | 'lessons' | 'friends' | 'leaderboard';
-
-const BACKDROP_PIECES: Record<string, { type: PieceType; color: PieceColor }> = {
-  '0,0': { type: 'r', color: 'b' },
-  '0,1': { type: 'n', color: 'b' },
-  '0,2': { type: 'b', color: 'b' },
-  '0,3': { type: 'q', color: 'b' },
-  '0,4': { type: 'k', color: 'b' },
-  '0,5': { type: 'b', color: 'b' },
-  '0,7': { type: 'r', color: 'b' },
-  '1,0': { type: 'p', color: 'b' },
-  '1,1': { type: 'p', color: 'b' },
-  '1,2': { type: 'p', color: 'b' },
-  '1,3': { type: 'p', color: 'b' },
-  '1,5': { type: 'p', color: 'b' },
-  '1,6': { type: 'p', color: 'b' },
-  '1,7': { type: 'p', color: 'b' },
-  '2,5': { type: 'n', color: 'b' },
-  '3,4': { type: 'p', color: 'b' },
-  '4,4': { type: 'p', color: 'w' },
-  '5,2': { type: 'n', color: 'w' },
-  '6,0': { type: 'p', color: 'w' },
-  '6,1': { type: 'p', color: 'w' },
-  '6,2': { type: 'p', color: 'w' },
-  '6,3': { type: 'p', color: 'w' },
-  '6,5': { type: 'p', color: 'w' },
-  '6,6': { type: 'p', color: 'w' },
-  '6,7': { type: 'p', color: 'w' },
-  '7,0': { type: 'r', color: 'w' },
-  '7,1': { type: 'n', color: 'w' },
-  '7,2': { type: 'b', color: 'w' },
-  '7,3': { type: 'q', color: 'w' },
-  '7,4': { type: 'k', color: 'w' },
-  '7,5': { type: 'b', color: 'w' },
-  '7,7': { type: 'r', color: 'w' },
-};
 
 const OwlMascot: React.FC = () => (
   <svg viewBox="0 0 64 64" width={46} height={46} className="mobile-home-owl" style={{ flexShrink: 0 }} aria-hidden="true">
@@ -239,147 +202,107 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
 
   return (
     <div className="mobile-home-overlay" role="dialog" aria-label="Donan Chess Mobile Home">
-      {/* Top Row */}
-      <div className="mobile-home-topbar">
+      {/* Top bar: identity + utilities */}
+      <div className="mh2-topbar">
         <button
           type="button"
-          className="mobile-home-badge-pill"
+          className="mh2-user"
           onClick={onlineUser?.isRegistered ? onOpenProfile : () => onOpenAuth('login')}
         >
-          <Sprout size={15} color="#f6c436" />
-          <span>{onlineUser?.isRegistered ? onlineUser.ratings.rapid : solvedCount}</span>
+          <span className="mh2-avatar">
+            {onlineUser ? (
+              <UserAvatarBadge avatar={onlineUser.avatar} size={38} rounded={12} />
+            ) : (
+              <Sprout size={18} />
+            )}
+          </span>
+          <span className="mh2-user-meta">
+            <span className="mh2-user-name">
+              {onlineUser?.isRegistered ? onlineUser.username : t(lang, 'login')}
+            </span>
+            <span className="mh2-user-sub">
+              {onlineUser?.isRegistered
+                ? `${onlineUser.ratings.rapid} Elo`
+                : t(lang, 'mobileLearnProgress', { done: solvedCount, total: totalPuzzles })}
+            </span>
+          </span>
         </button>
 
-        <div className="mobile-home-knight-crest">
-          <div style={{ width: 42, height: 42 }}>
-            <ChessPiece type="n" color="w" style={pieceStyle} />
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="mh2-tools">
           {onlineUser?.isAdmin && (
-            <button
-              type="button"
-              className="mobile-home-admin-pill"
-              onClick={onOpenAdmin}
-              title={t(lang, 'navAdmin')}
-            >
-              <Crown size={11} />
-              <span>ADMIN</span>
+            <button type="button" className="mh2-icon is-admin" onClick={onOpenAdmin} title={t(lang, 'navAdmin')}>
+              <Crown size={16} />
             </button>
           )}
-          <button
-            type="button"
-            className="mobile-home-close-btn"
-            onClick={onClose}
-            aria-label={t(lang, 'close')}
-          >
-            <X size={21} />
+          <button type="button" className="mh2-icon" onClick={onCycleTheme} title={t(lang, 'quickTheme')}>
+            <Contrast size={18} />
+          </button>
+          <button type="button" className="mh2-icon" onClick={onToggleSound} title={t(lang, 'soundEffects')}>
+            {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+          <button type="button" className="mh2-icon" onClick={onClose} aria-label={t(lang, 'close')}>
+            <X size={19} />
           </button>
         </div>
       </div>
 
-      {/* Hero Title */}
-      <div className="mobile-home-hero-text">
-        <h1 className="mobile-home-title">DONAN CHESS!</h1>
-        <p className="mobile-home-subtitle">{t(lang, 'mobileHeroSubtitle')}</p>
-      </div>
-
-      {/* Atmospheric Center Chessboard Backdrop */}
-      <div className="mobile-home-board-stage" onClick={onClose} role="button" tabIndex={0}>
-        <div className="mobile-home-board-bg" aria-hidden="true">
-          {Array.from({ length: 64 }).map((_, idx) => {
-            const r = Math.floor(idx / 8);
-            const c = idx % 8;
-            const isLight = (r + c) % 2 === 0;
-            const piece = BACKDROP_PIECES[`${r},${c}`];
-            return (
-              <div
-                key={idx}
-                style={{
-                  position: 'relative',
-                  background: isLight ? 'rgba(130, 152, 174, 0.34)' : 'rgba(42, 61, 80, 0.56)',
-                }}
-              >
-                {piece && (
-                  <div style={{ position: 'absolute', inset: '8%', opacity: 0.42 }}>
-                    <ChessPiece type={piece.type} color={piece.color} style="minimal" />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      {/* Hero */}
+      <div className="mh2-hero">
+        <div className="mh2-crest">
+          <div style={{ width: 42, height: 42 }}>
+            <ChessPiece type="n" color="w" style={pieceStyle} />
+          </div>
         </div>
-      </div>
-
-      {/* Live Stats Strip */}
-      <div className="mobile-home-stats-strip">
-        <button
-          type="button"
-          className="mobile-home-util-btn"
-          onClick={onCycleTheme}
-          title={t(lang, 'quickTheme')}
-        >
-          <Contrast size={17} />
-        </button>
-
-        <div className="mobile-home-stats-numbers">
+        <h1 className="mh2-title">DONAN CHESS</h1>
+        <p className="mh2-sub">{t(lang, 'mobileHeroSubtitle')}</p>
+        <div className="mh2-stats">
           <span>
             <strong>{gamesCount.toLocaleString()}</strong> {t(lang, 'mobileGamesStat')}
           </span>
+          <span className="mh2-sep" aria-hidden="true" />
           <span>
             <strong>{onlineCount.toLocaleString()}</strong> {t(lang, 'mobileOnlineStat')}
           </span>
         </div>
-
-        <button
-          type="button"
-          className="mobile-home-util-btn"
-          onClick={onToggleSound}
-          title={t(lang, 'soundEffects')}
-        >
-          {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-        </button>
       </div>
 
-      {/* 2x2 Action Grid */}
-      <div className="mobile-home-grid">
-        <button type="button" className="mobile-home-tile" onClick={() => setSubView('online-setup')}>
-          <Globe size={23} className="mobile-home-tile-icon" />
-          <span className="mobile-home-tile-text">
-            <span>{t(lang, 'mobileTileOnlineLine1')}</span>
-            <span>{t(lang, 'mobileTileOnlineLine2')}</span>
+      {/* Primary action */}
+      <button type="button" className="mh2-play" onClick={() => setSubView('online-setup')}>
+        <span className="mh2-play-icon">
+          <Swords size={24} />
+        </span>
+        <span className="mh2-play-text">
+          <strong>
+            {t(lang, 'mobileTileOnlineLine1')} {t(lang, 'mobileTileOnlineLine2')}
+          </strong>
+          <span>
+            {onlineCount.toLocaleString()} {t(lang, 'mobileOnlineStat').toLowerCase()}
+          </span>
+        </span>
+        <span className="mh2-go" aria-hidden="true">
+          ›
+        </span>
+      </button>
+
+      {/* Secondary actions */}
+      <div className="mh2-grid">
+        <button type="button" className="mh2-tile" onClick={() => setSubView('bot-setup')}>
+          <Cpu size={22} />
+          <span>
+            {t(lang, 'mobileTileBotLine1')} {t(lang, 'mobileTileBotLine2')}
           </span>
         </button>
-
-        <button type="button" className="mobile-home-tile" onClick={() => setSubView('bot-setup')}>
-          <Cpu size={23} className="mobile-home-tile-icon" />
-          <span className="mobile-home-tile-text">
-            <span>{t(lang, 'mobileTileBotLine1')}</span>
-            <span>{t(lang, 'mobileTileBotLine2')}</span>
+        <button type="button" className="mh2-tile" onClick={() => onOpenPuzzleAt(-1)}>
+          <Puzzle size={22} />
+          <span>
+            {t(lang, 'mobileTilePuzzleLine1')} {t(lang, 'mobileTilePuzzleLine2')}
           </span>
         </button>
-
-        <button type="button" className="mobile-home-tile" onClick={() => setSubView('friends')}>
-          <Users size={23} className="mobile-home-tile-icon" />
-          <span className="mobile-home-tile-text">
-            <span>{t(lang, 'mobileTileFriendLine1')}</span>
-            <span>{t(lang, 'mobileTileFriendLine2')}</span>
+        <button type="button" className="mh2-tile" onClick={() => setSubView('friends')}>
+          <Users size={22} />
+          <span>
+            {t(lang, 'mobileTileFriendLine1')} {t(lang, 'mobileTileFriendLine2')}
           </span>
-        </button>
-
-        <button
-          type="button"
-          className="mobile-home-tile"
-          onClick={() => onOpenPuzzleAt(-1)}
-          style={{ position: 'relative' }}
-        >
-          <Puzzle size={23} className="mobile-home-tile-icon" />
-          <span className="mobile-home-tile-text">
-            <span>{t(lang, 'mobileTilePuzzleLine1')}</span>
-            <span>{t(lang, 'mobileTilePuzzleLine2')}</span>
-          </span>
-          <Info size={14} style={{ position: 'absolute', top: 8, right: 8, opacity: 0.48 }} />
         </button>
       </div>
 
@@ -397,7 +320,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
             style={{
               height: 6,
               borderRadius: 999,
-              background: '#0e2840',
+              background: '#0b1a22',
               overflow: 'hidden',
               marginTop: 7,
             }}
@@ -408,7 +331,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
                 width: `${Math.max(8, progressPct)}%`,
                 height: '100%',
                 borderRadius: 999,
-                background: 'linear-gradient(90deg, #60a5fa 0%, #bae6fd 50%, #60a5fa 100%)',
+                background: 'linear-gradient(90deg, #34d399 0%, #a7f3d0 50%, #34d399 100%)',
               }}
             />
           </div>
@@ -533,7 +456,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
                 <span>{t(lang, `tier_${selectedBot.tier}`)}</span>
                 <span style={{ display: 'inline-flex', gap: 2 }}>
                   {Array.from({ length: crownCount }).map((_, idx) => (
-                    <Crown key={idx} size={14} color="#a8d2f8" />
+                    <Crown key={idx} size={14} color="#5eead4" />
                   ))}
                 </span>
               </div>
@@ -727,7 +650,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
               style={{ borderColor: 'rgba(126, 196, 248, 0.35)' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Swords size={20} color="#a8d2f8" />
+                <Swords size={20} color="#5eead4" />
                 <div style={{ textAlign: 'left' }}>
                   <div style={{ fontWeight: 800, fontSize: 14 }}>{t(lang, 'playLocal2pBtn')}</div>
                   <div style={{ fontSize: 12, color: '#94a3b8' }}>{t(lang, 'passAndPlayDesc')}</div>
@@ -741,14 +664,14 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
                   background: '#163552',
                   borderRadius: 14,
                   padding: 16,
-                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  border: '1px solid rgba(167, 243, 208, 0.2)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 13.5, color: '#dbeafe' }}>{t(lang, 'authBannerDesc')}</div>
+                <div style={{ fontSize: 13.5, color: '#d1fae5' }}>{t(lang, 'authBannerDesc')}</div>
                 <button
                   type="button"
                   className="cm-primary-sky-btn"
@@ -921,7 +844,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
             </div>
 
             {/* Leaderboard Table */}
-            <div style={{ borderTop: '1px solid rgba(147, 197, 253, 0.14)', paddingTop: 8 }}>
+            <div style={{ borderTop: '1px solid rgba(167, 243, 208, 0.14)', paddingTop: 8 }}>
               <div
                 style={{
                   display: 'grid',
@@ -949,7 +872,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
                         alignItems: 'center',
                         padding: '9px 10px',
                         borderRadius: 10,
-                        background: isMe ? '#1d4d77' : 'rgba(255,255,255,0.03)',
+                        background: isMe ? '#173440' : 'rgba(255,255,255,0.03)',
                         border: isMe ? '1px solid rgba(126, 196, 248, 0.45)' : '1px solid transparent',
                         fontSize: 13.5,
                       }}
@@ -977,7 +900,7 @@ export const MobileHomeScreen: React.FC<MobileHomeScreenProps> = ({
                           </span>
                         )}
                       </div>
-                      <span style={{ textAlign: 'right', fontWeight: 800, color: '#a8d2f8' }}>
+                      <span style={{ textAlign: 'right', fontWeight: 800, color: '#5eead4' }}>
                         {entry.rating}
                       </span>
                       <span style={{ textAlign: 'right', color: '#cbd5e1', fontWeight: 600 }}>

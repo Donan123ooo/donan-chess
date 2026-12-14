@@ -7,6 +7,7 @@ export type BotChallengeMode = 'challenge' | 'friendly';
 export type ColorChoice = 'w' | 'b' | 'random';
 
 export type AppThemeId =
+  | 'aurora'
   | 'checkmate-navy'
   | 'chessigma-dark'
   | 'classic-dark'

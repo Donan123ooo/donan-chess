@@ -66,15 +66,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const navItems: Array<{ id: GameMode; labelKey: string; icon: React.ReactNode; color: string; badge?: number }> = [
-    { id: 'play', labelKey: 'navPlay', icon: <Swords size={20} />, color: 'var(--accent-green)' },
-    { id: 'online', labelKey: 'navOnline', icon: <Users size={20} />, color: '#38bdf8', badge: onlineBadgeCount },
-    { id: 'profile', labelKey: 'navProfile', icon: <Trophy size={20} />, color: '#facc15' },
-    { id: 'puzzles', labelKey: 'navPuzzles', icon: <Puzzle size={20} />, color: '#e6912c' },
-    { id: 'analysis', labelKey: 'navAnalysis', icon: <Microscope size={20} />, color: '#5c8bb0' },
-    { id: 'bots', labelKey: 'navBots', icon: <Bot size={20} />, color: '#a3d160' },
-    { id: 'history', labelKey: 'navHistory', icon: <History size={20} />, color: 'var(--text-secondary)' },
+    { id: 'play', labelKey: 'navPlay', icon: <Swords size={20} />, color: 'currentColor' },
+    { id: 'online', labelKey: 'navOnline', icon: <Users size={20} />, color: 'currentColor', badge: onlineBadgeCount },
+    { id: 'profile', labelKey: 'navProfile', icon: <Trophy size={20} />, color: 'currentColor' },
+    { id: 'puzzles', labelKey: 'navPuzzles', icon: <Puzzle size={20} />, color: 'currentColor' },
+    { id: 'analysis', labelKey: 'navAnalysis', icon: <Microscope size={20} />, color: 'currentColor' },
+    { id: 'bots', labelKey: 'navBots', icon: <Bot size={20} />, color: 'currentColor' },
+    { id: 'history', labelKey: 'navHistory', icon: <History size={20} />, color: 'currentColor' },
     ...(onlineUser?.isAdmin
-      ? [{ id: 'admin' as GameMode, labelKey: 'navAdmin', icon: <Shield size={20} />, color: '#f6c436' }]
+      ? [{ id: 'admin' as GameMode, labelKey: 'navAdmin', icon: <Shield size={20} />, color: 'currentColor' }]
       : []),
   ];
 

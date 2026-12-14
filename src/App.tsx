@@ -2264,7 +2264,7 @@ export function App() {
                 borderRadius: '50%',
                 background: 'transparent',
                 border: 'none',
-                color: '#a8d2f8',
+                color: '#5eead4',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2363,7 +2363,7 @@ export function App() {
                       borderRadius: '50%',
                       background: 'transparent',
                       border: 'none',
-                      color: '#a8d2f8',
+                      color: '#5eead4',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2850,7 +2850,7 @@ export function App() {
                           onClick={() => setEngineEnabled((v) => !v)}
                           title="Engine"
                         >
-                          <Cpu size={14} color={engineEnabled ? '#a8d2f8' : undefined} />
+                          <Cpu size={14} color={engineEnabled ? '#5eead4' : undefined} />
                         </button>
                         <button
                           type="button"
@@ -3675,7 +3675,7 @@ export function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    background: '#132c44',
+                    background: '#101d29',
                     border: '1px solid rgba(74, 222, 128, 0.4)',
                     borderRadius: 10,
                     padding: '12px 12px',
@@ -3699,8 +3699,8 @@ export function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    background: '#132c44',
-                    border: '1px solid rgba(96, 165, 250, 0.4)',
+                    background: '#101d29',
+                    border: '1px solid rgba(52, 211, 153, 0.4)',
                     borderRadius: 10,
                     padding: '12px 12px',
                     color: '#ffffff',
@@ -3712,7 +3712,7 @@ export function App() {
                 >
                   <div style={{ fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span>{t(lang, 'downloadWindowsLabel')} (.exe)</span>
-                    <Download size={15} color="#60a5fa" />
+                    <Download size={15} color="#34d399" />
                   </div>
                   <span style={{ fontSize: 11.5, color: '#cbd5e1' }}>{t(lang, 'downloadWindowsDesc')}</span>
                 </a>

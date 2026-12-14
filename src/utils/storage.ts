@@ -5,7 +5,7 @@ const PROFILE_KEY = 'chessclone_profile_v1';
 const HISTORY_KEY = 'chessclone_history_v1';
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  appTheme: 'checkmate-navy',
+  appTheme: 'aurora',
   boardTheme: 'tivoli',
   pieceStyle: 'neo',
   coordMode: 'inside',
@@ -42,7 +42,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   draws: 0,
 };
 
-const CHESSIGMA_MIGRATE_KEY = 'donan_checkmate_default_v2';
+const CHESSIGMA_MIGRATE_KEY = 'donan_aurora_default_v3';
 
 export function loadSettings(): UserSettings {
   try {
@@ -51,7 +51,7 @@ export function loadSettings(): UserSettings {
     if (!localStorage.getItem(CHESSIGMA_MIGRATE_KEY)) {
       localStorage.setItem(CHESSIGMA_MIGRATE_KEY, '1');
       if (!parsed.liquidGlass) {
-        parsed.appTheme = 'checkmate-navy';
+        parsed.appTheme = 'aurora';
         parsed.boardTheme = 'tivoli';
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
       }

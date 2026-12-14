@@ -1,6 +1,30 @@
 import type { AppTheme, AppThemeId, BoardTheme, BoardThemeId, TimeControl } from '../types/chess';
 
 export const APP_THEMES: Record<AppThemeId, AppTheme> = {
+  aurora: {
+    id: 'aurora',
+    nameVi: 'Donan Aurora',
+    nameEn: 'Donan Aurora',
+    isLight: false,
+    bgMain: '#0a0f16',
+    bgSidebar: '#0c131c',
+    bgPanel: '#0e1721',
+    bgPanelHeader: '#0a1119',
+    bgPanelElevated: '#13202b',
+    bgSurface: '#172834',
+    bgInput: '#070b11',
+    bgHover: '#1b2e3b',
+    borderSubtle: 'rgba(167, 243, 208, 0.12)',
+    borderStrong: 'rgba(52, 211, 153, 0.32)',
+    textPrimary: '#f2fbf7',
+    textSecondary: 'rgba(224, 244, 236, 0.78)',
+    textMuted: 'rgba(163, 190, 181, 0.6)',
+    accent: '#34d399',
+    accentHover: '#5eead4',
+    accentShadow: '#0f7a56',
+    accentSoft: 'rgba(52, 211, 153, 0.16)',
+    accentText: '#04140e',
+  },
   'checkmate-navy': {
     id: 'checkmate-navy',
     nameVi: 'Checkmate Xanh Navy',

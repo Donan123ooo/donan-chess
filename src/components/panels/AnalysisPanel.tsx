@@ -374,9 +374,9 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                     style={{
                       fontSize: 10.5,
                       fontWeight: 800,
-                      color: isNative ? '#a8d2f8' : 'var(--accent-green)',
+                      color: isNative ? '#5eead4' : 'var(--accent-green)',
                       background: isNative ? 'rgba(56, 146, 227, 0.18)' : 'var(--accent-soft)',
-                      border: isNative ? '1px solid rgba(168, 210, 248, 0.3)' : 'none',
+                      border: isNative ? '1px solid rgba(110, 231, 183, 0.3)' : 'none',
                       padding: '2px 8px',
                       borderRadius: 999,
                       letterSpacing: '0.02em',
@@ -508,7 +508,7 @@ export const AnalysisPanel: React.FC<AnalysisPanelProps> = ({
                       fontWeight: 800,
                       cursor: 'pointer',
                       background: analysisEngineMode !== 'wasm' ? 'rgba(56, 146, 227, 0.22)' : 'var(--bg-surface)',
-                      color: analysisEngineMode !== 'wasm' ? '#a8d2f8' : 'var(--text-secondary)',
+                      color: analysisEngineMode !== 'wasm' ? '#5eead4' : 'var(--text-secondary)',
                     }}
                   >
                     {analysisEngineMode !== 'wasm' ? t(lang, 'engineModeAuto') : t(lang, 'engineModeWasm')}

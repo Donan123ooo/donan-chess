@@ -116,10 +116,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       style={{
         fontSize: 13.5,
         fontWeight: 800,
-        color: '#a8d2f8',
+        color: '#5eead4',
         paddingBottom: 6,
         marginTop: 4,
-        borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
+        borderBottom: '1px solid rgba(167, 243, 208, 0.16)',
       }}
     >
       {title}
@@ -154,7 +154,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
-        <span style={{ color: '#a8d2f8', display: 'flex', flexShrink: 0 }}>{icon}</span>
+        <span style={{ color: '#5eead4', display: 'flex', flexShrink: 0 }}>{icon}</span>
         <span
           style={{
             fontSize: 14.5,
@@ -208,7 +208,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          border: '1px solid rgba(147, 197, 253, 0.2)',
+          border: '1px solid rgba(167, 243, 208, 0.2)',
           boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)',
         }}
       >
@@ -217,8 +217,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           style={{
             height: 54,
             padding: '0 14px',
-            background: '#154166',
-            borderBottom: '1px solid rgba(147, 197, 253, 0.16)',
+            background: '#12202c',
+            borderBottom: '1px solid rgba(167, 243, 208, 0.16)',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -244,7 +244,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           >
             <ArrowLeft size={21} />
           </button>
-          <SettingsIcon size={19} color="#a8d2f8" />
+          <SettingsIcon size={19} color="#5eead4" />
           <span style={{ fontSize: 18, fontWeight: 800, flex: 1 }}>{t(lang, 'navSettings')}</span>
         </div>
 
@@ -280,7 +280,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              <Contrast size={20} color="#a8d2f8" style={{ flexShrink: 0 }} />
+              <Contrast size={20} color="#5eead4" style={{ flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'appTheme')}</div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>
@@ -298,8 +298,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   marginBottom: 6,
                   padding: 10,
                   borderRadius: 12,
-                  background: '#132c44',
-                  border: '1px solid rgba(147, 197, 253, 0.18)',
+                  background: '#101d29',
+                  border: '1px solid rgba(167, 243, 208, 0.18)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
@@ -324,7 +324,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           padding: '6px 8px',
                           borderRadius: 8,
                           background: active ? '#22527c' : '#0f2336',
-                          border: active ? '1.5px solid #a8d2f8' : '1px solid rgba(147, 197, 253, 0.14)',
+                          border: active ? '1.5px solid #5eead4' : '1px solid rgba(167, 243, 208, 0.14)',
                           color: '#ffffff',
                           fontSize: 11.5,
                           fontWeight: 700,
@@ -356,7 +356,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div
                   style={{
                     paddingTop: 8,
-                    borderTop: '1px solid rgba(147, 197, 253, 0.14)',
+                    borderTop: '1px solid rgba(167, 243, 208, 0.14)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -364,7 +364,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }}
                 >
                   <span style={{ fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Droplets size={14} color="#a8d2f8" />
+                    <Droplets size={14} color="#5eead4" />
                     {t(lang, 'liquidGlassToggle')}
                   </span>
                   <button
@@ -389,7 +389,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             height: 28,
                             borderRadius: 7,
                             background: active ? '#22527c' : '#0f2336',
-                            border: active ? '1px solid #a8d2f8' : '1px solid rgba(147, 197, 253, 0.14)',
+                            border: active ? '1px solid #5eead4' : '1px solid rgba(167, 243, 208, 0.14)',
                             color: '#ffffff',
                             fontSize: 11.5,
                             fontWeight: 700,
@@ -423,7 +423,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               cursor: 'pointer',
             }}
           >
-            <Languages size={20} color="#a8d2f8" style={{ flexShrink: 0 }} />
+            <Languages size={20} color="#5eead4" style={{ flexShrink: 0 }} />
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'languageLabel')}</div>
               <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>
@@ -449,7 +449,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   step={0.05}
                   value={settings.soundVolume}
                   onChange={(e) => update('soundVolume', Number(e.target.value))}
-                  style={{ flex: 1, accentColor: '#a8d2f8', cursor: 'pointer' }}
+                  style={{ flex: 1, accentColor: '#5eead4', cursor: 'pointer' }}
                 />
                 <span style={{ fontSize: 11.5, color: '#94a3b8', minWidth: 34, textAlign: 'right' }}>
                   {Math.round(settings.soundVolume * 100)}%
@@ -469,7 +469,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <Sparkles size={20} color="#a8d2f8" />
+              <Sparkles size={20} color="#5eead4" />
               <span style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'animationStyle')}</span>
             </div>
             <select
@@ -478,7 +478,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               style={{
                 background: '#153451',
                 color: '#ffffff',
-                border: '1px solid rgba(147, 197, 253, 0.22)',
+                border: '1px solid rgba(167, 243, 208, 0.22)',
                 borderRadius: 8,
                 padding: '6px 10px',
                 fontSize: 13,
@@ -509,7 +509,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   height: 38,
                   background: '#153451',
                   color: '#ffffff',
-                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  border: '1px solid rgba(167, 243, 208, 0.2)',
                   borderRadius: 10,
                   padding: '0 10px',
                   fontSize: 13.5,
@@ -536,7 +536,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   height: 38,
                   background: '#153451',
                   color: '#ffffff',
-                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  border: '1px solid rgba(167, 243, 208, 0.2)',
                   borderRadius: 10,
                   padding: '0 10px',
                   fontSize: 13.5,
@@ -561,7 +561,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               padding: 10,
               borderRadius: 16,
               background: '#1b4466',
-              border: '1px solid rgba(147, 197, 253, 0.22)',
+              border: '1px solid rgba(167, 243, 208, 0.22)',
               boxShadow: '0 10px 26px rgba(0, 0, 0, 0.38)',
             }}
           >
@@ -645,7 +645,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               background: '#163653',
               borderRadius: 14,
               padding: 12,
-              border: '1px solid rgba(147, 197, 253, 0.16)',
+              border: '1px solid rgba(167, 243, 208, 0.16)',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
@@ -655,12 +655,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    <User size={18} color="#a8d2f8" />
+                    <User size={18} color="#5eead4" />
                     <span style={{ fontWeight: 800, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {onlineUser.flag} {onlineUser.username} (@{onlineUser.handle})
                     </span>
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: '#a8d2f8' }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: '#5eead4' }}>
                     {onlineUser.ratings.rapid}
                   </span>
                 </div>
@@ -685,7 +685,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       style={{
                         height: 38,
                         borderRadius: 12,
-                        border: '1px solid rgba(147, 197, 253, 0.22)',
+                        border: '1px solid rgba(167, 243, 208, 0.22)',
                         background: '#10273c',
                         color: '#ffffff',
                         fontWeight: 700,
@@ -755,12 +755,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 textAlign: 'left',
               }}
             >
-              <Download size={19} color="#a8d2f8" style={{ flexShrink: 0 }} />
+              <Download size={19} color="#5eead4" style={{ flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'installAppSettingLabel')}</div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 1 }}>{t(lang, 'installAppSettingDesc')}</div>
               </div>
-              <span style={{ fontSize: 12, color: '#a8d2f8', fontWeight: 800 }}>
+              <span style={{ fontSize: 12, color: '#5eead4', fontWeight: 800 }}>
                 {installExpanded ? '▲' : '▼'}
               </span>
             </button>
@@ -773,8 +773,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   marginBottom: 8,
                   padding: 10,
                   borderRadius: 14,
-                  background: '#132c44',
-                  border: '1px solid rgba(147, 197, 253, 0.2)',
+                  background: '#101d29',
+                  border: '1px solid rgba(167, 243, 208, 0.2)',
                   display: 'grid',
                   gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                   gap: 8,
@@ -823,7 +823,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   rel="noopener noreferrer"
                   style={{
                     background: '#1a3d5d',
-                    border: '1px solid rgba(96, 165, 250, 0.35)',
+                    border: '1px solid rgba(52, 211, 153, 0.35)',
                     borderRadius: 12,
                     padding: '10px 10px',
                     color: '#ffffff',
@@ -834,7 +834,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     minWidth: 0,
                   }}
                 >
-                  <Monitor size={20} color="#60a5fa" style={{ flexShrink: 0 }} />
+                  <Monitor size={20} color="#34d399" style={{ flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 800 }}>{t(lang, 'downloadWindowsLabel')}</div>
                     <div
@@ -849,7 +849,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {t(lang, 'downloadWindowsDesc')}
                     </div>
                   </div>
-                  <Download size={15} color="#60a5fa" style={{ flexShrink: 0 }} />
+                  <Download size={15} color="#34d399" style={{ flexShrink: 0 }} />
                 </a>
               </div>
             )}
@@ -880,7 +880,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {shareCopied ? (
               <Check size={19} color="#4ade80" />
             ) : (
-              <Share2 size={19} color="#a8d2f8" />
+              <Share2 size={19} color="#5eead4" />
             )}
             <span>{shareCopied ? t(lang, 'copied') : t(lang, 'shareAppBtn')}</span>
           </button>
@@ -900,7 +900,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               fontWeight: 600,
             }}
           >
-            <FileText size={19} color="#a8d2f8" />
+            <FileText size={19} color="#5eead4" />
             <span>{t(lang, 'privacyPolicyLabel')}</span>
           </a>
 
@@ -912,7 +912,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               gap: 14,
             }}
           >
-            <Code2 size={19} color="#a8d2f8" />
+            <Code2 size={19} color="#5eead4" />
             <div>
               <div style={{ fontSize: 14.5, fontWeight: 600 }}>{t(lang, 'versionLabel')}</div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>Donan Chess 3.0.20 • Stockfish 19</div>
@@ -925,14 +925,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 width: 54,
                 height: 54,
                 borderRadius: '50%',
-                background: 'radial-gradient(circle at 35% 30%, #244f76 0%, #102a42 80%)',
-                border: '2px solid rgba(168, 210, 248, 0.5)',
+                background: 'radial-gradient(circle at 35% 30%, #1b3542 0%, #0d1a24 80%)',
+                border: '2px solid rgba(110, 231, 183, 0.5)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Globe size={24} color="#a8d2f8" />
+              <Globe size={24} color="#5eead4" />
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8' }}>
               Copyright © 2026 Donan Chess
