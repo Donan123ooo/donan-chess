@@ -8,7 +8,7 @@
     "dev": "vite",
     "server": "node server/index.mjs",
     "setup:stockfish": "node scripts/install-stockfish.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/install-stockfish.mjs --optional && tsc --noEmit && vite build",
     "preview": "vite preview",
     "app": "npm.cmd run build && electron electron/main.cjs",
     "build:app": "tsc --noEmit && vite build && electron-builder --win portable",
