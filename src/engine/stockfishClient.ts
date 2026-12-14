@@ -1,16 +1,20 @@
 import { Chess, type Square } from 'chess.js';
 import { isBookLine } from '../data/openings';
+import { onlineClient } from '../online/client';
 import type {
   EngineAnalysisResult,
   EngineLine,
+  EngineWdl,
   GameReviewSummary,
   MoveClassification,
   MoveRecord,
 } from '../types/chess';
 import { engineClient } from './client';
-import { classifyMove, type SearchOutput } from './search';
+import { classifyMove, estimateGameElo, type SearchOutput } from './search';
 
 const MATE_CP = 30000;
+const STATUS_CACHE_TTL_MS = 60_000;
+const CLIENT_CACHE_MAX = 400;
 
 const PIECE_VALUES: Record<string, number> = {
   p: 1,
@@ -20,6 +24,25 @@ const PIECE_VALUES: Record<string, number> = {
   q: 9,
   k: 0,
 };
+
+export type EngineModePreference = 'auto' | 'native' | 'wasm';
+
+export interface EngineCapabilities {
+  nativeAvailable: boolean;
+  baseUrl: string | null;
+  engineName: string | null;
+  threads: number;
+  hashMb: number;
+  checkedAt: number;
+}
+
+export interface ReviewMoveMeta {
+  bestMoveUci?: string;
+  bestMoveSan?: string;
+  bestPvSan?: string[];
+  cpLoss: number;
+  wdl?: EngineWdl;
+}
 
 function supportsWasm(): boolean {
   try {
@@ -70,7 +93,11 @@ function detectSacrifice(fenBefore: string, mv: MoveRecord): boolean {
   return false;
 }
 
-function terminalResult(fen: string, engineName: string): EngineAnalysisResult | null {
+function terminalResult(
+  fen: string,
+  engineName: string,
+  source: 'native' | 'wasm' | 'fallback' = 'wasm',
+): EngineAnalysisResult | null {
   try {
     const ch = new Chess(fen);
     if (ch.moves().length > 0) return null;
@@ -78,15 +105,24 @@ function terminalResult(fen: string, engineName: string): EngineAnalysisResult |
     const turn = ch.turn();
     const mate = inCheck ? (turn === 'w' ? -1 : 1) : undefined;
     const cp = inCheck ? (turn === 'w' ? -MATE_CP : MATE_CP) : 0;
+    const wdl: EngineWdl = inCheck
+      ? turn === 'w'
+        ? { win: 0, draw: 0, loss: 1000 }
+        : { win: 1000, draw: 0, loss: 0 }
+      : { win: 0, draw: 1000, loss: 0 };
     return {
       cp,
       mate,
+      wdl,
       bestMove: '',
       pv: [],
       pvSan: [],
       depth: 0,
+      seldepth: 0,
       nodes: 0,
+      nps: 0,
       engineName,
+      source,
       lines: [],
     };
   } catch {
@@ -96,10 +132,13 @@ function terminalResult(fen: string, engineName: string): EngineAnalysisResult |
 
 interface ParsedUciInfo {
   depth: number;
+  seldepth: number;
   multipv: number;
   cp: number;
   mate?: number;
+  wdl?: EngineWdl;
   nodes: number;
+  nps: number;
   pv: string[];
 }
 
@@ -107,10 +146,13 @@ function parseUciInfoLine(line: string, turnSign: number): ParsedUciInfo | null 
   if (!line.startsWith('info ') || !line.includes(' pv ')) return null;
   const tokens = line.split(/\s+/);
   let depth = 0;
+  let seldepth = 0;
   let multipv = 1;
   let cp = 0;
   let mate: number | undefined;
+  let wdl: EngineWdl | undefined;
   let nodes = 0;
+  let nps = 0;
   let hasScore = false;
   const pv: string[] = [];
 
@@ -118,10 +160,21 @@ function parseUciInfoLine(line: string, turnSign: number): ParsedUciInfo | null 
     const tok = tokens[i];
     if (tok === 'depth' && i + 1 < tokens.length) {
       depth = parseInt(tokens[++i], 10) || 0;
+    } else if (tok === 'seldepth' && i + 1 < tokens.length) {
+      seldepth = parseInt(tokens[++i], 10) || 0;
     } else if (tok === 'multipv' && i + 1 < tokens.length) {
       multipv = parseInt(tokens[++i], 10) || 1;
     } else if (tok === 'nodes' && i + 1 < tokens.length) {
       nodes = parseInt(tokens[++i], 10) || 0;
+    } else if (tok === 'nps' && i + 1 < tokens.length) {
+      nps = parseInt(tokens[++i], 10) || 0;
+    } else if (tok === 'wdl' && i + 3 < tokens.length) {
+      const w = parseInt(tokens[++i], 10);
+      const d = parseInt(tokens[++i], 10);
+      const l = parseInt(tokens[++i], 10);
+      if (!Number.isNaN(w) && !Number.isNaN(d) && !Number.isNaN(l)) {
+        wdl = turnSign === 1 ? { win: w, draw: d, loss: l } : { win: l, draw: d, loss: w };
+      }
     } else if (tok === 'score' && i + 2 < tokens.length) {
       const kind = tokens[++i];
       const val = parseInt(tokens[++i], 10);
@@ -145,7 +198,39 @@ function parseUciInfoLine(line: string, turnSign: number): ParsedUciInfo | null 
   }
 
   if (!hasScore || pv.length === 0) return null;
-  return { depth, multipv, cp, mate, nodes, pv };
+  return { depth, seldepth, multipv, cp, mate, wdl, nodes, nps, pv };
+}
+
+async function consumeSseStream<T>(
+  response: Response,
+  onEvent: (event: T) => void,
+): Promise<void> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No readable SSE stream');
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const rawBlock = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const lines = rawBlock.split(/\r?\n/);
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload) continue;
+        try {
+          onEvent(JSON.parse(payload) as T);
+        } catch {
+          // ignore malformed event chunks
+        }
+      }
+    }
+  }
 }
 
 interface ActiveJob {
@@ -155,6 +240,7 @@ interface ActiveJob {
   multiPv: number;
   lines: Map<number, EngineLine>;
   bestNodes: number;
+  bestNps: number;
   bestMoveSeen: string;
   onUpdate?: (res: EngineAnalysisResult) => void;
   onDone?: (res: EngineAnalysisResult) => void;
@@ -212,6 +298,7 @@ class UciWorkerDriver {
             if (line === 'uciok' && !sawUciOk) {
               sawUciOk = true;
               worker.postMessage('setoption name Hash value 32');
+              worker.postMessage('setoption name UCI_ShowWDL value true');
               worker.postMessage('isready');
             } else if (line === 'readyok' && sawUciOk) {
               settled = true;
@@ -244,12 +331,16 @@ class UciWorkerDriver {
             const finalRes: EngineAnalysisResult = {
               cp: primary?.cp ?? 0,
               mate: primary?.mate,
+              wdl: primary?.wdl,
               bestMove: bm || primary?.pv[0] || '',
               pv: primary?.pv ?? (bm ? [bm] : []),
               pvSan: primary?.pvSan ?? (bm ? uciPvToSan(job.fen, [bm]) : []),
               depth: primary?.depth ?? 1,
+              seldepth: primary?.seldepth ?? primary?.depth ?? 1,
               nodes: job.bestNodes,
+              nps: job.bestNps,
               engineName: this.engineName,
+              source: 'wasm',
               lines: sortedLines,
             };
             this.activeJob = null;
@@ -264,11 +355,15 @@ class UciWorkerDriver {
             const info = parseUciInfoLine(line, job.turnSign);
             if (!info || info.multipv > job.multiPv) return;
             job.bestNodes = Math.max(job.bestNodes, info.nodes);
+            if (info.nps > 0) job.bestNps = info.nps;
             const pvSan = uciPvToSan(job.fen, info.pv.slice(0, 8));
             job.lines.set(info.multipv, {
               multipv: info.multipv,
               cp: info.cp,
               mate: info.mate,
+              wdl: info.wdl,
+              seldepth: info.seldepth,
+              nps: info.nps,
               pv: info.pv.slice(0, 8),
               pvSan,
               depth: info.depth,
@@ -282,12 +377,16 @@ class UciWorkerDriver {
               job.onUpdate({
                 cp: primary.cp,
                 mate: primary.mate,
+                wdl: primary.wdl,
                 bestMove: primary.pv[0] || job.bestMoveSeen,
                 pv: primary.pv,
                 pvSan: primary.pvSan,
                 depth: primary.depth,
+                seldepth: primary.seldepth,
                 nodes: job.bestNodes,
+                nps: job.bestNps,
                 engineName: this.engineName,
+                source: 'wasm',
                 lines: sortedLines,
               });
             }
@@ -309,7 +408,7 @@ class UciWorkerDriver {
     this.bootPromise = (async () => {
       const candidates: Array<{ url: string; label: string; timeoutMs: number }> = supportsWasm()
         ? [
-            { url: '/engine/stockfish-19-lite-single.js', label: 'Stockfish 19 NNUE', timeoutMs: 4500 },
+            { url: '/engine/stockfish-19-lite-single.js', label: 'Stockfish 19.0.2 NNUE (WASM)', timeoutMs: 4500 },
             { url: '/engine/stockfish.wasm.js', label: 'Stockfish 10 WASM', timeoutMs: 3500 },
             { url: '/engine/stockfish.js', label: 'Stockfish 10 JS', timeoutMs: 3500 },
           ]
@@ -379,10 +478,6 @@ class UciWorkerDriver {
     }
   }
 
-  public bumpJob(): number {
-    return ++this.latestJobId;
-  }
-
   public async runSearch(
     fen: string,
     opts: {
@@ -393,7 +488,7 @@ class UciWorkerDriver {
       onUpdate?: (res: EngineAnalysisResult) => void;
     },
   ): Promise<EngineAnalysisResult> {
-    const term = terminalResult(fen, this.engineName);
+    const term = terminalResult(fen, this.engineName, 'wasm');
     if (term) {
       opts.onUpdate?.(term);
       return term;
@@ -421,17 +516,23 @@ class UciWorkerDriver {
           this.isSearching = false;
           const sorted = Array.from(this.activeJob.lines.values()).sort((a, b) => a.multipv - b.multipv);
           const primary = sorted[0];
+          const nodes = this.activeJob.bestNodes;
+          const nps = this.activeJob.bestNps;
           this.activeJob = null;
           if (primary) {
             resolve({
               cp: primary.cp,
               mate: primary.mate,
+              wdl: primary.wdl,
               bestMove: primary.pv[0] || '',
               pv: primary.pv,
               pvSan: primary.pvSan,
               depth: primary.depth,
-              nodes: primary.depth,
+              seldepth: primary.seldepth,
+              nodes,
+              nps,
               engineName: this.engineName,
+              source: 'wasm',
               lines: sorted,
             });
           } else {
@@ -447,6 +548,7 @@ class UciWorkerDriver {
         multiPv: opts.multiPv,
         lines: new Map(),
         bestNodes: 0,
+        bestNps: 0,
         bestMoveSeen: '',
         onUpdate: opts.onUpdate,
         onDone: (res) => {
@@ -475,51 +577,283 @@ class UciWorkerDriver {
   }
 }
 
+interface RawReviewPlyEval {
+  cp: number;
+  mate?: number;
+  wdl?: EngineWdl;
+  bestMove: string;
+  bestMoveSan: string;
+  pvSan: string[];
+  secondBestCp?: number;
+  depth?: number;
+}
+
 class StockfishAnalysisClient {
   private driver = new UciWorkerDriver();
   private reviewCancelled = false;
+  private reviewAbortCtrl: AbortController | null = null;
+  private capabilities: EngineCapabilities = {
+    nativeAvailable: false,
+    baseUrl: null,
+    engineName: null,
+    threads: 1,
+    hashMb: 32,
+    checkedAt: 0,
+  };
+  private statusPromise: Promise<EngineCapabilities> | null = null;
+  private analysisCache = new Map<string, EngineAnalysisResult>();
+
+  public getEngineCapabilities(): EngineCapabilities {
+    return this.capabilities;
+  }
+
+  private getCandidateEngineBaseUrls(): string[] {
+    const out: string[] = [];
+    try {
+      if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+        out.push(window.location.origin);
+      }
+    } catch {
+      // ignore
+    }
+    const onlineBase = onlineClient.getHttpBaseUrl();
+    if (onlineBase && !out.includes(onlineBase)) {
+      out.push(onlineBase);
+    }
+    return out;
+  }
+
+  public async checkNativeEngine(force = false): Promise<EngineCapabilities> {
+    const now = Date.now();
+    if (!force && now - this.capabilities.checkedAt < STATUS_CACHE_TTL_MS) {
+      return this.capabilities;
+    }
+    if (!force && this.statusPromise) {
+      return this.statusPromise;
+    }
+
+    this.statusPromise = (async () => {
+      const candidates = this.getCandidateEngineBaseUrls();
+      for (const httpBase of candidates) {
+        try {
+          const ctrl = new AbortController();
+          const timeoutMs = httpBase.startsWith('https://') ? 5500 : 2500;
+          const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+          const res = await fetch(`${httpBase}/api/engine/status`, { signal: ctrl.signal });
+          window.clearTimeout(timer);
+          if (res.ok) {
+            const data = (await res.json()) as {
+              ok?: boolean;
+              available?: boolean;
+              engineName?: string | null;
+              threads?: number;
+              hashMb?: number;
+            };
+            if (data.available) {
+              this.capabilities = {
+                nativeAvailable: true,
+                baseUrl: httpBase,
+                engineName: data.engineName || null,
+                threads: data.threads || 1,
+                hashMb: data.hashMb || 32,
+                checkedAt: Date.now(),
+              };
+              return this.capabilities;
+            }
+          }
+        } catch {
+          // Try next candidate
+        }
+      }
+      this.capabilities = {
+        ...this.capabilities,
+        nativeAvailable: false,
+        baseUrl: null,
+        checkedAt: Date.now(),
+      };
+      return this.capabilities;
+    })().finally(() => {
+      this.statusPromise = null;
+    });
+
+    return this.statusPromise;
+  }
+
+  private getCached(key: string): EngineAnalysisResult | null {
+    if (!this.analysisCache.has(key)) return null;
+    const val = this.analysisCache.get(key)!;
+    this.analysisCache.delete(key);
+    this.analysisCache.set(key, val);
+    return val;
+  }
+
+  private setCached(key: string, val: EngineAnalysisResult): void {
+    if (this.analysisCache.has(key)) this.analysisCache.delete(key);
+    this.analysisCache.set(key, val);
+    if (this.analysisCache.size > CLIENT_CACHE_MAX) {
+      const oldest = this.analysisCache.keys().next().value;
+      if (oldest !== undefined) this.analysisCache.delete(oldest);
+    }
+  }
+
+  private async runNativeAnalyzeStream(
+    baseUrl: string,
+    fen: string,
+    depth: number,
+    multiPv: number,
+    movetimeMs: number,
+    signal: AbortSignal,
+    onUpdate: (result: EngineAnalysisResult, final: boolean) => void,
+  ): Promise<EngineAnalysisResult> {
+    const res = await fetch(`${baseUrl}/api/engine/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fen, depth, multiPv, movetimeMs, stream: true }),
+      signal,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    let finalResult: EngineAnalysisResult | null = null;
+    let lastResult: EngineAnalysisResult | null = null;
+
+    await consumeSseStream<{
+      type: 'update' | 'done' | 'error';
+      result?: EngineAnalysisResult;
+      code?: string;
+    }>(res, (ev) => {
+      if (signal.aborted) return;
+      if (ev.type === 'error') {
+        throw new Error(ev.code || 'analyze_error');
+      }
+      if (ev.result) {
+        const enriched: EngineAnalysisResult = {
+          ...ev.result,
+          source: 'native',
+        };
+        lastResult = enriched;
+        if (ev.type === 'done') {
+          finalResult = enriched;
+          onUpdate(enriched, true);
+        } else {
+          onUpdate(enriched, false);
+        }
+      }
+    });
+
+    const resolved = finalResult ?? lastResult;
+    if (!resolved) {
+      throw new Error('empty_sse_stream');
+    }
+    if (!finalResult && !signal.aborted) {
+      onUpdate(resolved, true);
+    }
+    return resolved;
+  }
 
   public analyzePosition(
     fen: string,
     onUpdate: (result: EngineAnalysisResult, final: boolean) => void,
-    options?: { depth?: number; multiPv?: number; movetimeMs?: number },
+    options?: {
+      depth?: number;
+      multiPv?: number;
+      movetimeMs?: number;
+      engineMode?: EngineModePreference;
+    },
   ): () => void {
-    const term = terminalResult(fen, this.driver.engineName);
+    const depth = options?.depth ?? 20;
+    const multiPv = options?.multiPv ?? 3;
+    const movetimeMs = options?.movetimeMs ?? 2800;
+    const engineMode = options?.engineMode ?? 'auto';
+
+    const term = terminalResult(
+      fen,
+      this.capabilities.engineName || this.driver.engineName,
+      this.capabilities.nativeAvailable && engineMode !== 'wasm' ? 'native' : 'wasm',
+    );
     if (term) {
       onUpdate(term, true);
       return () => {};
     }
 
+    const cacheKey = `${fen.trim()}|d${depth}|m${multiPv}|${engineMode}`;
+    const cached = this.getCached(cacheKey);
+    if (cached) {
+      onUpdate(cached, true);
+      return () => {};
+    }
+
     let cancelled = false;
     let fallbackCancel: (() => void) | null = null;
+    const abortCtrl = new AbortController();
 
-    void this.driver
-      .runSearch(fen, {
-        depth: options?.depth ?? 18,
-        multiPv: options?.multiPv ?? 3,
-        movetimeMs: options?.movetimeMs ?? 2800,
-        uciOptions: ['setoption name UCI_LimitStrength value false'],
-        onUpdate: (partial) => {
-          if (!cancelled) onUpdate(partial, false);
-        },
-      })
-      .then((finalRes) => {
-        if (!cancelled) onUpdate(finalRes, true);
-      })
-      .catch((err) => {
-        if (cancelled || (err instanceof Error && err.message === 'cancelled')) return;
-        fallbackCancel = engineClient.analyzePosition(
-          fen,
-          (res, final) => {
-            if (!cancelled) onUpdate({ ...res, engineName: 'Donan Engine' }, final);
+    const runWasmOrFallback = () => {
+      if (cancelled) return;
+      void this.driver
+        .runSearch(fen, {
+          depth: Math.min(18, depth),
+          multiPv,
+          movetimeMs,
+          uciOptions: ['setoption name UCI_LimitStrength value false'],
+          onUpdate: (partial) => {
+            if (!cancelled) onUpdate(partial, false);
           },
-          4,
-          650,
-        );
-      });
+        })
+        .then((finalRes) => {
+          if (!cancelled) {
+            this.setCached(cacheKey, finalRes);
+            onUpdate(finalRes, true);
+          }
+        })
+        .catch((err) => {
+          if (cancelled || (err instanceof Error && err.message === 'cancelled')) return;
+          fallbackCancel = engineClient.analyzePosition(
+            fen,
+            (res, final) => {
+              if (!cancelled) {
+                onUpdate({ ...res, engineName: 'Donan Engine', source: 'fallback' }, final);
+              }
+            },
+            4,
+            650,
+          );
+        });
+    };
+
+    void (async () => {
+      if (engineMode !== 'wasm') {
+        const caps = await this.checkNativeEngine();
+        if (cancelled) return;
+        if (caps.nativeAvailable && caps.baseUrl) {
+          try {
+            const finalRes = await this.runNativeAnalyzeStream(
+              caps.baseUrl,
+              fen,
+              depth,
+              multiPv,
+              movetimeMs,
+              abortCtrl.signal,
+              (partial, final) => {
+                if (!cancelled) onUpdate(partial, final);
+              },
+            );
+            if (!cancelled) {
+              this.setCached(cacheKey, finalRes);
+            }
+            return;
+          } catch {
+            if (cancelled) return;
+            // Native endpoint failed or timed out — fall back transparently to WASM
+          }
+        }
+      }
+      runWasmOrFallback();
+    })();
 
     return () => {
       cancelled = true;
+      abortCtrl.abort();
       this.driver.stopNow();
       fallbackCancel?.();
     };
@@ -555,6 +889,10 @@ class StockfishAnalysisClient {
 
   public cancelReview(): void {
     this.reviewCancelled = true;
+    if (this.reviewAbortCtrl) {
+      this.reviewAbortCtrl.abort();
+      this.reviewAbortCtrl = null;
+    }
     this.driver.stopNow();
   }
 
@@ -562,45 +900,123 @@ class StockfishAnalysisClient {
     startFen: string,
     moves: MoveRecord[],
     onProgress: (done: number, total: number) => void,
+    options?: { depth?: number; engineMode?: EngineModePreference },
   ): Promise<{
     summary: GameReviewSummary;
     classifications: MoveClassification[];
-    evals: Array<{ cp: number; mate?: number }>;
+    evals: Array<{ cp: number; mate?: number; wdl?: EngineWdl }>;
+    moveMeta: ReviewMoveMeta[];
   }> {
     this.reviewCancelled = false;
-    const total = moves.length;
+    this.reviewAbortCtrl?.abort();
+    this.reviewAbortCtrl = null;
 
-    const sfReady = await this.driver.initWorker();
-    if (!sfReady) {
-      return engineClient.reviewGame(startFen, moves, onProgress);
+    const total = moves.length;
+    const fens = [startFen, ...moves.map((m) => m.fen)];
+    const engineMode = options?.engineMode ?? 'auto';
+    let usedEngineName = this.driver.engineName;
+    let usedDepth = options?.depth ?? 16;
+
+    let rawEvals: RawReviewPlyEval[] | null = null;
+
+    // 1. Prefer Official Native Stockfish 19 SSE Game Review when online/desktop server is ready
+    if (engineMode !== 'wasm') {
+      const caps = await this.checkNativeEngine();
+      if (this.reviewCancelled) throw new Error('cancelled');
+      if (caps.nativeAvailable && caps.baseUrl) {
+        const ctrl = new AbortController();
+        this.reviewAbortCtrl = ctrl;
+        try {
+          const res = await fetch(`${caps.baseUrl}/api/engine/review`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fens,
+              depth: usedDepth,
+              movetimeMs: usedDepth >= 18 ? 320 : usedDepth <= 14 ? 180 : 250,
+            }),
+            signal: ctrl.signal,
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+          const collected: Array<RawReviewPlyEval | undefined> = new Array(fens.length);
+          await consumeSseStream<{
+            type: 'progress' | 'done' | 'error';
+            index?: number;
+            total?: number;
+            eval?: RawReviewPlyEval;
+            engineName?: string;
+            depth?: number;
+            code?: string;
+          }>(res, (ev) => {
+            if (this.reviewCancelled) return;
+            if (ev.type === 'error') throw new Error(ev.code || 'review_error');
+            if (ev.type === 'progress' && typeof ev.index === 'number' && ev.eval) {
+              collected[ev.index] = ev.eval;
+              if (ev.index > 0) {
+                onProgress(ev.index, total);
+              }
+            } else if (ev.type === 'done') {
+              if (ev.engineName) usedEngineName = ev.engineName;
+              if (ev.depth) usedDepth = ev.depth;
+            }
+          });
+
+          if (!this.reviewCancelled && collected.every(Boolean)) {
+            rawEvals = collected as RawReviewPlyEval[];
+          }
+        } catch (err) {
+          if (this.reviewCancelled || (err instanceof Error && err.name === 'AbortError')) {
+            throw new Error('cancelled');
+          }
+          rawEvals = null;
+        } finally {
+          if (this.reviewAbortCtrl === ctrl) {
+            this.reviewAbortCtrl = null;
+          }
+        }
+      }
     }
 
-    const evals: Array<{ cp: number; mate?: number }> = [];
-    const bestMoves: string[] = [];
+    // 2. Fallback to WASM Stockfish MultiPV=2 (still uses upgraded classification + Est. Elo + ACPL)
+    if (!rawEvals) {
+      const sfReady = await this.driver.initWorker();
+      if (!sfReady) {
+        const legacy = await engineClient.reviewGame(startFen, moves, onProgress);
+        return {
+          ...legacy,
+          moveMeta: moves.map(() => ({ cpLoss: 0 })),
+        };
+      }
 
-    const startRes = await this.driver.runSearch(startFen, {
-      depth: 13,
-      multiPv: 1,
-      movetimeMs: 160,
-      uciOptions: ['setoption name UCI_LimitStrength value false'],
-    });
-    evals.push({ cp: startRes.cp, mate: startRes.mate });
-    bestMoves.push(startRes.bestMove);
+      usedEngineName = this.driver.engineName;
+      const wasmDepth = Math.min(15, options?.depth ?? 13);
+      usedDepth = wasmDepth;
+      rawEvals = [];
 
-    for (let i = 0; i < total; i++) {
-      if (this.reviewCancelled) throw new Error('cancelled');
-      const mv = moves[i];
-      const posRes = await this.driver.runSearch(mv.fen, {
-        depth: 13,
-        multiPv: 1,
-        movetimeMs: 160,
-        uciOptions: ['setoption name UCI_LimitStrength value false'],
-      });
-      evals.push({ cp: posRes.cp, mate: posRes.mate });
-      bestMoves.push(posRes.bestMove);
-
-      if (i % 2 === 0 || i === total - 1) {
-        onProgress(i + 1, total);
+      for (let i = 0; i < fens.length; i++) {
+        if (this.reviewCancelled) throw new Error('cancelled');
+        const posRes = await this.driver.runSearch(fens[i], {
+          depth: wasmDepth,
+          multiPv: 2,
+          movetimeMs: 180,
+          uciOptions: ['setoption name UCI_LimitStrength value false'],
+        });
+        const top = posRes.lines?.[0];
+        const second = posRes.lines?.[1];
+        rawEvals.push({
+          cp: posRes.cp,
+          mate: posRes.mate,
+          wdl: posRes.wdl,
+          bestMove: posRes.bestMove,
+          bestMoveSan: top?.pvSan?.[0] || posRes.pvSan?.[0] || '',
+          pvSan: top?.pvSan || posRes.pvSan || [],
+          secondBestCp: second?.cp,
+          depth: posRes.depth,
+        });
+        if (i > 0 && (i % 2 === 1 || i === total)) {
+          onProgress(i, total);
+        }
       }
     }
 
@@ -616,11 +1032,14 @@ class StockfishAnalysisClient {
     });
 
     const classifications: MoveClassification[] = [];
+    const moveMeta: ReviewMoveMeta[] = [];
     const counts = { w: makeEmptyCounts(), b: makeEmptyCounts() };
     let wAccSum = 0;
     let wCount = 0;
+    let wCpLossSum = 0;
     let bAccSum = 0;
     let bCount = 0;
+    let bCpLossSum = 0;
 
     const sansSoFar: string[] = [];
     let stillInBook = true;
@@ -632,36 +1051,66 @@ class StockfishAnalysisClient {
       const inBook = stillInBook && isBookLine(sansSoFar);
       if (!inBook) stillInBook = false;
 
-      const prevCp = evals[i].cp;
-      const nextCp = evals[i + 1].cp;
+      const beforeEval = rawEvals[i];
+      const afterEval = rawEvals[i + 1];
+      const prevCp = beforeEval.cp;
+      const nextCp = afterEval.cp;
       const playedUci = mv.from + mv.to + (mv.promotion || '');
-      const isBest = playedUci === bestMoves[i];
+      const isBest = playedUci === beforeEval.bestMove;
       const isSacrifice = !inBook && detectSacrifice(fenBefore, mv);
 
-      const { classification, accuracy } = classifyMove(
+      const { classification, accuracy, cpLoss } = classifyMove(
         prevCp,
         nextCp,
         isBest,
         inBook,
         mv.color,
         isSacrifice,
+        beforeEval.secondBestCp,
       );
       classifications.push(classification);
       counts[mv.color][classification]++;
 
+      const bestMoveSan =
+        beforeEval.bestMoveSan ||
+        (beforeEval.bestMove ? uciPvToSan(fenBefore, [beforeEval.bestMove])[0] || '' : '');
+
+      moveMeta.push({
+        bestMoveUci: beforeEval.bestMove || undefined,
+        bestMoveSan: bestMoveSan || undefined,
+        bestPvSan: beforeEval.pvSan?.length ? beforeEval.pvSan : undefined,
+        cpLoss,
+        wdl: afterEval.wdl,
+      });
+
       if (mv.color === 'w') {
         wAccSum += accuracy;
+        wCpLossSum += Math.min(600, cpLoss);
         wCount++;
       } else {
         bAccSum += accuracy;
+        bCpLossSum += Math.min(600, cpLoss);
         bCount++;
       }
     }
 
+    const whiteAccuracy = wCount > 0 ? Math.round((wAccSum / wCount) * 10) / 10 : 100;
+    const blackAccuracy = bCount > 0 ? Math.round((bAccSum / bCount) * 10) / 10 : 100;
+    const whiteAcpl = wCount > 0 ? Math.round(wCpLossSum / wCount) : 0;
+    const blackAcpl = bCount > 0 ? Math.round(bCpLossSum / bCount) : 0;
+
+    const evals = rawEvals.map((e) => ({ cp: e.cp, mate: e.mate, wdl: e.wdl }));
+
     const summary: GameReviewSummary = {
-      whiteAccuracy: wCount > 0 ? Math.round((wAccSum / wCount) * 10) / 10 : 100,
-      blackAccuracy: bCount > 0 ? Math.round((bAccSum / bCount) * 10) / 10 : 100,
-      evals: evals.map((e, idx) => ({ ply: idx, cp: e.cp, mate: e.mate })),
+      whiteAccuracy,
+      blackAccuracy,
+      whiteAcpl,
+      blackAcpl,
+      whiteEstElo: estimateGameElo(whiteAccuracy, whiteAcpl),
+      blackEstElo: estimateGameElo(blackAccuracy, blackAcpl),
+      engineName: usedEngineName,
+      reviewDepth: usedDepth,
+      evals: evals.map((e, idx) => ({ ply: idx, cp: e.cp, mate: e.mate, wdl: e.wdl })),
       counts,
     };
 
@@ -669,6 +1118,7 @@ class StockfishAnalysisClient {
       summary,
       classifications,
       evals: evals.slice(1),
+      moveMeta,
     };
   }
 }

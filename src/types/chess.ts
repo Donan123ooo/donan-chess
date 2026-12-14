@@ -164,6 +164,12 @@ export type MoveClassification =
   | 'mistake'
   | 'blunder';
 
+export interface EngineWdl {
+  win: number;
+  draw: number;
+  loss: number;
+}
+
 export interface MoveRecord {
   ply: number;
   san: string;
@@ -178,17 +184,29 @@ export interface MoveRecord {
   evalCp?: number;
   evalMate?: number;
   classification?: MoveClassification;
+  bestMoveUci?: string;
+  bestMoveSan?: string;
+  cpLoss?: number;
+  wdl?: EngineWdl;
+  bestPvSan?: string[];
 }
 
 export interface GameReviewEval {
   ply: number;
   cp: number;
   mate?: number;
+  wdl?: EngineWdl;
 }
 
 export interface GameReviewSummary {
   whiteAccuracy: number;
   blackAccuracy: number;
+  whiteAcpl?: number;
+  blackAcpl?: number;
+  whiteEstElo?: number;
+  blackEstElo?: number;
+  engineName?: string;
+  reviewDepth?: number;
   evals: GameReviewEval[];
   counts: {
     w: Record<MoveClassification, number>;
@@ -337,6 +355,9 @@ export interface EngineLine {
   multipv: number;
   cp: number;
   mate?: number;
+  wdl?: EngineWdl;
+  seldepth?: number;
+  nps?: number;
   pv: string[];
   pvSan: string[];
   depth: number;
@@ -345,12 +366,16 @@ export interface EngineLine {
 export interface EngineAnalysisResult {
   cp: number;
   mate?: number;
+  wdl?: EngineWdl;
   bestMove: string;
   pv: string[];
   pvSan: string[];
   depth: number;
+  seldepth?: number;
   nodes: number;
+  nps?: number;
   engineName?: string;
+  source?: 'native' | 'wasm' | 'fallback';
   lines?: EngineLine[];
 }
 

@@ -8,6 +8,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Chess } from 'chess.js';
 import { Pool } from 'pg';
+import {
+  analyzeFenStream,
+  getStockfishStatus,
+  reviewFensStream,
+  shutdownStockfish,
+} from './stockfish.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1224,7 +1230,165 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         lanIps: getLanIps(),
         persistenceMode,
         lastCloudSyncAt,
+        stockfish: getStockfishStatus(),
       });
+      return;
+    }
+
+    if (urlPath === '/api/engine/status' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ...getStockfishStatus() });
+      return;
+    }
+
+    if (urlPath === '/api/engine/analyze' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const fen = String(body.fen || '').trim();
+        if (!fen) {
+          sendJson(res, 400, { ok: false, code: 'missing_fen' });
+          return;
+        }
+        try {
+          new Chess(fen);
+        } catch {
+          sendJson(res, 400, { ok: false, code: 'invalid_fen' });
+          return;
+        }
+
+        const sfStatus = getStockfishStatus();
+        if (!sfStatus.available) {
+          sendJson(res, 503, { ok: false, code: 'stockfish_unavailable' });
+          return;
+        }
+
+        const depth = Math.min(24, Math.max(1, Number(body.depth) || 18));
+        const multiPv = Math.min(5, Math.max(1, Number(body.multiPv) || 3));
+        const movetimeMs = Math.min(6000, Math.max(100, Number(body.movetimeMs) || 2600));
+        const stream = body.stream !== false;
+
+        const ctrl = new AbortController();
+        const onClose = () => ctrl.abort();
+        req.on('close', onClose);
+        res.on('close', onClose);
+
+        if (!stream) {
+          const result = await analyzeFenStream(fen, { depth, multiPv, movetimeMs }, undefined, ctrl.signal);
+          sendJson(res, 200, { ok: true, result });
+          return;
+        }
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Private-Network': 'true',
+          'X-Accel-Buffering': 'no',
+        });
+        res.flushHeaders?.();
+        res.write(': connected\n\n');
+
+        const result = await analyzeFenStream(
+          fen,
+          { depth, multiPv, movetimeMs },
+          (partial) => {
+            if (!res.writableEnded && !ctrl.signal.aborted) {
+              res.write(`data: ${JSON.stringify({ type: 'update', result: partial })}\n\n`);
+            }
+          },
+          ctrl.signal,
+        );
+
+        if (!res.writableEnded && !ctrl.signal.aborted) {
+          res.write(`data: ${JSON.stringify({ type: 'done', result })}\n\n`);
+          res.end();
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+        if (!res.headersSent) {
+          sendJson(res, 500, { ok: false, code: 'analyze_failed' });
+        } else if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: 'error', code: 'analyze_failed' })}\n\n`);
+          res.end();
+        }
+      }
+      return;
+    }
+
+    if (urlPath === '/api/engine/review' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 131072);
+        const fens = Array.isArray(body.fens) ? body.fens.map((f) => String(f || '').trim()).filter(Boolean) : [];
+        if (fens.length === 0 || fens.length > 300) {
+          sendJson(res, 400, { ok: false, code: 'invalid_fens_count' });
+          return;
+        }
+        for (const f of fens) {
+          try {
+            new Chess(f);
+          } catch {
+            sendJson(res, 400, { ok: false, code: 'invalid_fen' });
+            return;
+          }
+        }
+
+        const sfStatus = getStockfishStatus();
+        if (!sfStatus.available) {
+          sendJson(res, 503, { ok: false, code: 'stockfish_unavailable' });
+          return;
+        }
+
+        const depth = Math.min(20, Math.max(10, Number(body.depth) || 16));
+        const movetimeMs = Math.min(600, Math.max(100, Number(body.movetimeMs) || 260));
+
+        const ctrl = new AbortController();
+        const onClose = () => ctrl.abort();
+        req.on('close', onClose);
+        res.on('close', onClose);
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Private-Network': 'true',
+          'X-Accel-Buffering': 'no',
+        });
+        res.flushHeaders?.();
+        res.write(': connected\n\n');
+
+        await reviewFensStream(
+          fens,
+          { depth, movetimeMs },
+          (evalEntry, idx, total) => {
+            if (!res.writableEnded && !ctrl.signal.aborted) {
+              res.write(`data: ${JSON.stringify({ type: 'progress', index: idx, total, eval: evalEntry })}\n\n`);
+            }
+          },
+          ctrl.signal,
+        );
+
+        if (!res.writableEnded && !ctrl.signal.aborted) {
+          res.write(
+            `data: ${JSON.stringify({ type: 'done', engineName: sfStatus.engineName || 'Stockfish 19', depth })}\n\n`,
+          );
+          res.end();
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+        if (!res.headersSent) {
+          sendJson(res, 500, { ok: false, code: 'review_failed' });
+        } else if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: 'error', code: 'review_failed' })}\n\n`);
+          res.end();
+        }
+      }
       return;
     }
 
@@ -2775,10 +2939,12 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     clearInterval(clockInterval);
     clearInterval(pingInterval);
     stopPublicTunnel();
+    shutdownStockfish();
   });
 
   process.once('exit', () => {
     stopPublicTunnel();
+    shutdownStockfish();
     writeLocalDiskNow();
   });
 
@@ -2787,6 +2953,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
     clearInterval(clockInterval);
     clearInterval(pingInterval);
     stopPublicTunnel();
+    shutdownStockfish();
     writeLocalDiskNow();
     await flushCloudDbNow();
     if (pgPool) {

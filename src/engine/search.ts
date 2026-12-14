@@ -1215,6 +1215,15 @@ export function moveAccuracy(winPctLoss: number): number {
   return Math.max(0, Math.min(100, acc));
 }
 
+export function estimateGameElo(accuracy: number, acpl: number): number {
+  const accScore = Math.max(0, Math.min(100, accuracy));
+  const clampedAcpl = Math.max(5, Math.min(220, acpl));
+  // Blend Chess.com-style accuracy curve with ACPL logarithmic curve
+  const fromAcc = 350 + Math.pow(accScore / 100, 1.85) * 2450;
+  const fromAcpl = 2950 - Math.log2(clampedAcpl / 5) * 390;
+  return Math.max(400, Math.min(2900, Math.round((fromAcc * 0.65 + fromAcpl * 0.35) / 10) * 10));
+}
+
 export function classifyMove(
   prevWhiteCp: number,
   nextWhiteCp: number,
@@ -1222,33 +1231,46 @@ export function classifyMove(
   isBook: boolean,
   moverColor: PieceColor,
   isSacrifice = false,
-): { classification: MoveClassification; accuracy: number } {
+  secondBestWhiteCp?: number,
+): { classification: MoveClassification; accuracy: number; cpLoss: number } {
   if (isBook) {
-    return { classification: 'book', accuracy: 100 };
+    return { classification: 'book', accuracy: 100, cpLoss: 0 };
   }
 
   const prevWin = moverColor === 'w' ? cpToWinPct(prevWhiteCp) : 100 - cpToWinPct(prevWhiteCp);
   const nextWin = moverColor === 'w' ? cpToWinPct(nextWhiteCp) : 100 - cpToWinPct(nextWhiteCp);
   const winLoss = Math.max(0, prevWin - nextWin);
+  const prevSideCp = moverColor === 'w' ? prevWhiteCp : -prevWhiteCp;
+  const nextSideCp = moverColor === 'w' ? nextWhiteCp : -nextWhiteCp;
+  const cpLoss = Math.max(0, Math.round(prevSideCp - nextSideCp));
   const acc = moveAccuracy(winLoss);
 
-  if (isBestMove && isSacrifice && winLoss <= 2 && nextWin >= 45) {
-    return { classification: 'brilliant', accuracy: 100 };
+  if (isBestMove && isSacrifice && winLoss <= 2.5 && nextWin >= 45) {
+    return { classification: 'brilliant', accuracy: 100, cpLoss };
+  }
+  if (isBestMove && secondBestWhiteCp !== undefined && nextWin >= 42) {
+    const secondWin = moverColor === 'w' ? cpToWinPct(secondBestWhiteCp) : 100 - cpToWinPct(secondBestWhiteCp);
+    const secondSideCp = moverColor === 'w' ? secondBestWhiteCp : -secondBestWhiteCp;
+    const cpGap = prevSideCp - secondSideCp;
+    const winGap = prevWin - secondWin;
+    if (cpGap >= 120 || winGap >= 15) {
+      return { classification: 'great', accuracy: 100, cpLoss };
+    }
   }
   if (isBestMove && winLoss <= 1.5) {
-    return { classification: 'best', accuracy: 100 };
+    return { classification: 'best', accuracy: 100, cpLoss };
   }
   if (winLoss <= 2.5) {
-    return { classification: isBestMove ? 'best' : 'great', accuracy: acc };
+    return { classification: isBestMove ? 'best' : 'great', accuracy: acc, cpLoss };
   }
   if (winLoss <= 6) {
-    return { classification: 'good', accuracy: acc };
+    return { classification: 'good', accuracy: acc, cpLoss };
   }
   if (winLoss <= 12) {
-    return { classification: 'inaccuracy', accuracy: acc };
+    return { classification: 'inaccuracy', accuracy: acc, cpLoss };
   }
   if (winLoss <= 22) {
-    return { classification: 'mistake', accuracy: acc };
+    return { classification: 'mistake', accuracy: acc, cpLoss };
   }
-  return { classification: 'blunder', accuracy: acc };
+  return { classification: 'blunder', accuracy: acc, cpLoss };
 }

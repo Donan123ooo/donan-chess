@@ -3,7 +3,7 @@ services:
     name: donan-chess-server
     runtime: node
     plan: free
-    buildCommand: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install --no-audit --no-fund && npm run build
+    buildCommand: ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install --no-audit --no-fund && node scripts/install-stockfish.mjs --optional && npm run build
     startCommand: node server/index.mjs
     healthCheckPath: /api/health
     envVars:

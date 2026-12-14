@@ -59,7 +59,7 @@ import { PUZZLES } from './data/puzzles';
 import { APP_THEMES, BOARD_THEMES, TIME_CONTROLS } from './data/themes';
 import { engineClient } from './engine/client';
 import { chooseBotMove, evaluatePosition } from './engine/search';
-import { stockfishBotClient, stockfishClient } from './engine/stockfishClient';
+import { stockfishBotClient, stockfishClient, type EngineModePreference } from './engine/stockfishClient';
 import { onlineClient, type ConnectionState, type ServerInfoResponse } from './online/client';
 import { t } from './i18n/translations';
 import {
@@ -211,6 +211,11 @@ export function App() {
   const [analysisOrientation, setAnalysisOrientation] = useState<PieceColor>('w');
   const [engineEnabled, setEngineEnabled] = useState(true);
   const [engineResult, setEngineResult] = useState<EngineAnalysisResult | null>(null);
+  const [nativeEngineAvailable, setNativeEngineAvailable] = useState(false);
+  const [analysisDepth, setAnalysisDepth] = useState(20);
+  const [analysisMultiPv, setAnalysisMultiPv] = useState(3);
+  const [analysisEngineMode, setAnalysisEngineMode] = useState<EngineModePreference>('auto');
+  const [reviewDepth, setReviewDepth] = useState(16);
   const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
   const [reviewProgress, setReviewProgress] = useState<{ done: number; total: number } | null>(null);
   const [reviewingGameId, setReviewingGameId] = useState<string | null>(null);
@@ -1734,6 +1739,18 @@ export function App() {
     return true;
   };
 
+  // Check Native Stockfish 19 capability when entering Analysis mode
+  useEffect(() => {
+    if (mode !== 'analysis') return;
+    let alive = true;
+    void stockfishClient.checkNativeEngine().then((caps) => {
+      if (alive) setNativeEngineAvailable(caps.nativeAvailable);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [mode, onlineConnState]);
+
   // Analysis Live Stockfish Engine subscription
   useEffect(() => {
     if (mode !== 'analysis' || !engineEnabled || reviewProgress) {
@@ -1743,11 +1760,27 @@ export function App() {
       analysisCurrentFen,
       (res) => {
         setEngineResult(res);
+        if (res.source === 'native') {
+          setNativeEngineAvailable(true);
+        }
       },
-      { depth: 18, multiPv: 3, movetimeMs: 2800 },
+      {
+        depth: analysisDepth,
+        multiPv: analysisMultiPv,
+        movetimeMs: analysisDepth >= 20 ? 3400 : 2500,
+        engineMode: analysisEngineMode,
+      },
     );
     return () => cancel();
-  }, [mode, engineEnabled, analysisCurrentFen, Boolean(reviewProgress)]);
+  }, [
+    mode,
+    engineEnabled,
+    analysisCurrentFen,
+    Boolean(reviewProgress),
+    analysisDepth,
+    analysisMultiPv,
+    analysisEngineMode,
+  ]);
 
   // Trigger Game Review with Stockfish
   const runGameReview = useCallback(
@@ -1755,14 +1788,24 @@ export function App() {
       if (movesToReview.length === 0) return;
       setReviewProgress({ done: 0, total: movesToReview.length });
       try {
-        const res = await stockfishClient.reviewGame(startFen, movesToReview, (done, total) => {
-          setReviewProgress({ done, total });
-        });
+        const res = await stockfishClient.reviewGame(
+          startFen,
+          movesToReview,
+          (done, total) => {
+            setReviewProgress({ done, total });
+          },
+          { depth: reviewDepth, engineMode: analysisEngineMode },
+        );
         const annotatedMoves = movesToReview.map((m, idx) => ({
           ...m,
           classification: res.classifications[idx],
           evalCp: res.evals[idx]?.cp,
           evalMate: res.evals[idx]?.mate,
+          wdl: res.moveMeta?.[idx]?.wdl ?? res.evals[idx]?.wdl,
+          bestMoveUci: res.moveMeta?.[idx]?.bestMoveUci,
+          bestMoveSan: res.moveMeta?.[idx]?.bestMoveSan,
+          bestPvSan: res.moveMeta?.[idx]?.bestPvSan,
+          cpLoss: res.moveMeta?.[idx]?.cpLoss,
         }));
         setAnalysisMoves(annotatedMoves);
         setReviewSummary(res.summary);
@@ -1783,7 +1826,7 @@ export function App() {
         setReviewProgress(null);
       }
     },
-    [savedGames],
+    [savedGames, reviewDepth, analysisEngineMode],
   );
 
   const openGameInAnalysis = useCallback(
@@ -1803,9 +1846,15 @@ export function App() {
     [runGameReview],
   );
 
-  // Handle Analysis Board Move (branches from analysisViewPly)
-  const handleAnalysisMove = (from: string, to: string, promotion?: PieceType): boolean => {
-    const chess = new Chess(analysisCurrentFen);
+  // Handle Analysis Board Move (branches from specified ply or current analysisViewPly)
+  const applyAnalysisMoveAtPly = (
+    plyBefore: number,
+    from: string,
+    to: string,
+    promotion?: PieceType,
+  ): boolean => {
+    const baseFen = plyBefore <= 0 ? analysisStartFen : analysisMoves[plyBefore - 1]?.fen ?? analysisStartFen;
+    const chess = new Chess(baseFen);
     let res;
     try {
       res = chess.move({ from, to, promotion });
@@ -1814,7 +1863,7 @@ export function App() {
     }
     if (!res) return false;
 
-    const prefix = analysisMoves.slice(0, analysisViewPly);
+    const prefix = analysisMoves.slice(0, plyBefore);
     const nextPly = prefix.length + 1;
     const record = buildMoveRecord(res, nextPly, chess.fen());
     setAnalysisMoves([...prefix, record]);
@@ -1822,6 +1871,10 @@ export function App() {
     setReviewSummary(null);
     playSoundForMove(res, chess.inCheck());
     return true;
+  };
+
+  const handleAnalysisMove = (from: string, to: string, promotion?: PieceType): boolean => {
+    return applyAnalysisMoveAtPly(analysisViewPly, from, to, promotion);
   };
 
   // Handle Play Board Move
@@ -2046,13 +2099,13 @@ export function App() {
   const analysisEngineArrows = useMemo(() => {
     if (mode !== 'analysis' || !engineEnabled || !engineResult?.lines?.length) return undefined;
     return engineResult.lines
-      .slice(0, 3)
+      .slice(0, analysisMultiPv)
       .filter((l) => Boolean(l.pv?.[0]))
       .map((l) => {
         const { from, to } = parseUci(l.pv[0]);
         return { from, to, rank: l.multipv };
       });
-  }, [mode, engineEnabled, engineResult]);
+  }, [mode, engineEnabled, engineResult, analysisMultiPv]);
 
   const canTakebackMode = activeSubMode === 'bot' || activeSubMode === 'local';
   const hasPlayerMoved =
@@ -3282,15 +3335,32 @@ export function App() {
               viewPly={analysisViewPly}
               engineEnabled={engineEnabled}
               engineResult={engineResult}
+              nativeAvailable={nativeEngineAvailable}
+              analysisDepth={analysisDepth}
+              analysisMultiPv={analysisMultiPv}
+              analysisEngineMode={analysisEngineMode}
+              reviewDepth={reviewDepth}
               reviewSummary={reviewSummary}
               reviewProgress={reviewProgress}
               onToggleEngine={() => setEngineEnabled((v) => !v)}
+              onChangeAnalysisDepth={setAnalysisDepth}
+              onChangeAnalysisMultiPv={setAnalysisMultiPv}
+              onChangeEngineMode={setAnalysisEngineMode}
+              onChangeReviewDepth={setReviewDepth}
               onRunReview={() => runGameReview(analysisStartFen, analysisMoves, reviewingGameId)}
+              onCancelReview={() => {
+                stockfishClient.cancelReview();
+                setReviewProgress(null);
+              }}
               onSelectPly={setAnalysisViewPly}
               onFlipBoard={() => setAnalysisOrientation((o) => (o === 'w' ? 'b' : 'w'))}
               onPlayEngineMove={(uci) => {
                 const { from, to, promotion } = parseUci(uci);
                 handleAnalysisMove(from, to, promotion);
+              }}
+              onTryBestMove={(plyBefore, uci) => {
+                const { from, to, promotion } = parseUci(uci);
+                applyAnalysisMoveAtPly(plyBefore, from, to, promotion);
               }}
               onResetBoard={() => {
                 setAnalysisStartFen(START_FEN);
