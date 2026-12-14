@@ -75,11 +75,11 @@ type HomeSubView = 'none' | 'online-setup' | 'bot-setup' | 'lessons' | 'friends'
 
 const OwlMascot: React.FC = () => (
   <svg viewBox="0 0 64 64" width={46} height={46} className="mobile-home-owl" style={{ flexShrink: 0 }} aria-hidden="true">
-    <polygon points="15,20 20,8 28,17" fill="#4f94d4" />
-    <polygon points="49,20 44,8 36,17" fill="#4f94d4" />
-    <ellipse cx="32" cy="36" rx="20" ry="22" fill="#4f94d4" />
-    <ellipse cx="14" cy="38" rx="5.5" ry="12" transform="rotate(14 14 38)" fill="#3b7bb8" />
-    <ellipse cx="50" cy="38" rx="5.5" ry="12" transform="rotate(-14 50 38)" fill="#3b7bb8" />
+    <polygon points="15,20 20,8 28,17" fill="#34d399" />
+    <polygon points="49,20 44,8 36,17" fill="#34d399" />
+    <ellipse cx="32" cy="36" rx="20" ry="22" fill="#34d399" />
+    <ellipse cx="14" cy="38" rx="5.5" ry="12" transform="rotate(14 14 38)" fill="#10b981" />
+    <ellipse cx="50" cy="38" rx="5.5" ry="12" transform="rotate(-14 50 38)" fill="#10b981" />
     <ellipse cx="32" cy="42" rx="12.5" ry="13.5" fill="#f1f5f9" />
     <path d="M27 38 Q32 41 37 38 M26 44 Q32 47 38 44" stroke="#cbd5e1" strokeWidth="1.8" fill="none" strokeLinecap="round" />
     <circle cx="24.5" cy="24" r="8.2" fill="#f8fafc" />

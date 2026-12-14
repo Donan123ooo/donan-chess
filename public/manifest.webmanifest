@@ -4,8 +4,8 @@
   "description": "Play chess online with friends, challenge bots, solve puzzles, and analyze games.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#302e2b",
-  "theme_color": "#262522",
+  "background_color": "#0a0f16",
+  "theme_color": "#0a0f16",
   "orientation": "any",
   "icons": [
     {

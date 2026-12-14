@@ -202,7 +202,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           width: '100%',
           maxWidth: 500,
           maxHeight: '92dvh',
-          background: '#0e1f2f',
+          background: '#0e1721',
           color: '#ffffff',
           borderRadius: 14,
           overflow: 'hidden',
@@ -323,7 +323,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         style={{
                           padding: '6px 8px',
                           borderRadius: 8,
-                          background: active ? '#22527c' : '#0f2336',
+                          background: active ? 'rgba(52, 211, 153, 0.18)' : '#0d1a24',
                           border: active ? '1.5px solid #5eead4' : '1px solid rgba(167, 243, 208, 0.14)',
                           color: '#ffffff',
                           fontSize: 11.5,
@@ -388,7 +388,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           style={{
                             height: 28,
                             borderRadius: 7,
-                            background: active ? '#22527c' : '#0f2336',
+                            background: active ? 'rgba(52, 211, 153, 0.18)' : '#0d1a24',
                             border: active ? '1px solid #5eead4' : '1px solid rgba(167, 243, 208, 0.14)',
                             color: '#ffffff',
                             fontSize: 11.5,
@@ -476,7 +476,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               value={settings.animationStyle}
               onChange={(e) => update('animationStyle', e.target.value as AnimationStyle)}
               style={{
-                background: '#153451',
+                background: '#13202b',
                 color: '#ffffff',
                 border: '1px solid rgba(167, 243, 208, 0.22)',
                 borderRadius: 8,
@@ -507,7 +507,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 style={{
                   width: '100%',
                   height: 38,
-                  background: '#153451',
+                  background: '#13202b',
                   color: '#ffffff',
                   border: '1px solid rgba(167, 243, 208, 0.2)',
                   borderRadius: 10,
@@ -534,7 +534,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 style={{
                   width: '100%',
                   height: 38,
-                  background: '#153451',
+                  background: '#13202b',
                   color: '#ffffff',
                   border: '1px solid rgba(167, 243, 208, 0.2)',
                   borderRadius: 10,
@@ -560,7 +560,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               margin: '6px auto 4px',
               padding: 10,
               borderRadius: 16,
-              background: '#1b4466',
+              background: '#172834',
               border: '1px solid rgba(167, 243, 208, 0.22)',
               boxShadow: '0 10px 26px rgba(0, 0, 0, 0.38)',
             }}
@@ -642,7 +642,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div
             style={{
-              background: '#163653',
+              background: '#13202b',
               borderRadius: 14,
               padding: 12,
               border: '1px solid rgba(167, 243, 208, 0.16)',
@@ -686,7 +686,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         height: 38,
                         borderRadius: 12,
                         border: '1px solid rgba(167, 243, 208, 0.22)',
-                        background: '#10273c',
+                        background: '#0e1721',
                         color: '#ffffff',
                         fontWeight: 700,
                         fontSize: 13,
@@ -786,7 +786,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    background: '#1a3d5d',
+                    background: '#172834',
                     border: '1px solid rgba(74, 222, 128, 0.35)',
                     borderRadius: 12,
                     padding: '10px 10px',
@@ -822,7 +822,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{
-                    background: '#1a3d5d',
+                    background: '#172834',
                     border: '1px solid rgba(52, 211, 153, 0.35)',
                     borderRadius: 12,
                     padding: '10px 10px',
