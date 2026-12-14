@@ -2405,3 +2405,140 @@ html.liquid-glass .glass-modal-card {
     transition: none !important;
   }
 }
+
+/* ── Visual polish: focus ring + primary CTA sheen ─────────────────── */
+:where(button, a, [role='button']):focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+.btn-chess-primary {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 58%);
+  box-shadow: 0 4px 0 0 var(--accent-green-shadow), 0 10px 20px rgba(0, 0, 0, 0.22);
+}
+
+/* ── Visual polish: desktop depth ──────────────────────────────────── */
+@media (min-width: 861px) {
+  .app-main {
+    background:
+      radial-gradient(52% 60% at 50% 0%, rgba(246, 196, 54, 0.06), transparent 70%),
+      radial-gradient(60% 70% at 50% 110%, rgba(96, 165, 250, 0.05), transparent 70%);
+  }
+
+  .sidebar-nav-btn {
+    border-radius: 10px;
+    padding: 9px 10px;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .sidebar-brand-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .right-panel {
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  .board-stage-slot {
+    border-radius: 10px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* ── Visual polish: mobile Checkmate Navy ──────────────────────────── */
+@media (max-width: 860px) {
+  .mobile-home-overlay {
+    background:
+      radial-gradient(120% 70% at 50% -12%, rgba(96, 165, 250, 0.2), transparent 62%),
+      radial-gradient(circle at 50% 42%, #173a58 0%, #0d2236 58%, #081521 100%);
+  }
+
+  .mobile-home-badge-pill {
+    background: linear-gradient(180deg, #1d4d77 0%, #153a5c 100%);
+    border-color: rgba(147, 197, 253, 0.26);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .mobile-home-badge-pill:active {
+    transform: scale(0.94);
+  }
+
+  .mobile-home-title {
+    letter-spacing: 0.035em;
+    font-size: clamp(28px, 8.6vw, 37px);
+  }
+
+  .mobile-home-stats-numbers {
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(8, 24, 38, 0.55);
+    border: 1px solid rgba(147, 197, 253, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .mobile-home-stats-numbers > span + span {
+    padding-left: 10px;
+    border-left: 1px solid rgba(147, 197, 253, 0.18);
+  }
+  .mobile-home-stats-numbers span {
+    font-size: 12px;
+  }
+
+  .mobile-home-util-btn {
+    background: rgba(15, 39, 60, 0.55);
+    border: 1px solid rgba(147, 197, 253, 0.14);
+    border-radius: 50%;
+    transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 150ms ease;
+  }
+  .mobile-home-util-btn:active {
+    transform: scale(0.9);
+    background: rgba(30, 63, 92, 0.8);
+  }
+
+  .mobile-home-tile {
+    min-height: 74px;
+    padding: 13px 14px;
+    border-radius: 18px;
+    background: linear-gradient(160deg, #235581 0%, #173f62 58%, #143552 100%);
+    border: 1px solid rgba(147, 197, 253, 0.22);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+  .mobile-home-tile-icon {
+    width: 39px;
+    height: 39px;
+    padding: 8px;
+    border-radius: 12px;
+    color: #dbeafe;
+    background: rgba(147, 197, 253, 0.14);
+    border: 1px solid rgba(147, 197, 253, 0.16);
+  }
+  /* Gold accents the primary CTA (matches desktop accent) */
+  .mobile-home-grid .mobile-home-tile:first-child {
+    background: linear-gradient(160deg, #f9d763 0%, #eebf3a 52%, #dda81d 100%);
+    border-color: rgba(255, 226, 138, 0.6);
+    color: #161b22;
+    box-shadow:
+      0 10px 24px rgba(221, 168, 29, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+  .mobile-home-grid .mobile-home-tile:first-child .mobile-home-tile-icon {
+    color: #161b22;
+    background: rgba(255, 255, 255, 0.32);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  .mobile-home-learn-card {
+    background: linear-gradient(160deg, #1e4d77 0%, #163d60 60%, #133653 100%);
+    border-color: rgba(147, 197, 253, 0.22);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .mobile-home-bottom-btn {
+    background: linear-gradient(180deg, #bfe0fb 0%, #9cc9f4 100%);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+}

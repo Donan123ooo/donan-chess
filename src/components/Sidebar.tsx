@@ -149,11 +149,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 style={{
                   fontFamily: 'Montserrat, Inter, sans-serif',
                   fontWeight: 900,
-                  fontSize: 14.5,
-                  letterSpacing: '0.04em',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
+                  fontSize: 13,
+                  letterSpacing: '0.07em',
+                  lineHeight: 1.05,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
                 }}
               >
                 DONAN <span style={{ color: 'var(--accent-green)' }}>CHESS</span>
