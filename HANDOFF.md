@@ -45,7 +45,8 @@
 
 ## 2. Verification Status
 
-- `npm run build` (`tsc --noEmit && vite build`): **Passing** (exit 0) after the Aurora redesign (only the pre-existing >500 kB chunk warning).
+- `npm run build` (`tsc --noEmit && vite build`): **Passing** (exit 0) after the Aurora redesign and the board/piece/animation additions (only the pre-existing >500 kB chunk warning).
+- `npm run test:security`: **Passing** — security headers present, weak password rejected, login works, repeated attempts return `429`.
 - UI redesign verified in browser: new mobile home at `375x812`, desktop shell at `1280x800`, no layout regressions.
 - Local `http://127.0.0.1:3001` API & Browser UI (desktop `1280x800`): **Verified passing** — `Stockfish 19 • SFNNv16` connects at `D20/33 • 3.10M n/s`, D16 Game Review completes cleanly, Key Moments & `Best Move` branching work with 0 console errors.
 - Local Windows `server/bin/stockfish.exe` (98.3 MB, `Stockfish 19`) is installed locally and properly gitignored.
