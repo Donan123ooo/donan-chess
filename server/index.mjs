@@ -1289,6 +1289,7 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         serverTime: Date.now(),
         onlineUsers: getOnlinePlayersList().length,
         activeGames: Array.from(rooms.values()).filter((r) => r.status === 'active').length,
+        commit: (process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local',
         lanIps: getLanIps(),
         persistenceMode,
         lastCloudSyncAt,
