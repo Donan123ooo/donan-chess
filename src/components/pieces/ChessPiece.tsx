@@ -119,6 +119,15 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
     svgFilter = isWhite
       ? 'drop-shadow(0 2px 2.5px rgba(157, 60, 98, 0.35))'
       : 'drop-shadow(0 0 5px rgba(244, 114, 182, 0.5))';
+  } else if (style === 'stone3d') {
+    fillMain = `url(#${mainGradId})`;
+    fillAccent = `url(#${accentGradId})`;
+    strokeMain = isWhite ? '#6d6252' : '#0e0e0d';
+    detailStroke = isWhite ? '#8a7c66' : '#75756f';
+    strokeWidth = 2.2;
+    svgFilter = isWhite
+      ? 'drop-shadow(0 3px 2.6px rgba(56, 46, 32, 0.5))'
+      : 'drop-shadow(0 3px 3px rgba(0, 0, 0, 0.62))';
   }
 
   const renderPixelPiece = () => {
@@ -347,6 +356,19 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({
             <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={isWhite ? '#cffafe' : '#0e4d63'} />
               <stop offset="100%" stopColor={isWhite ? '#67e8f9' : '#082c3c'} />
+            </linearGradient>
+          </>
+        )}
+        {style === 'stone3d' && (
+          <>
+            <linearGradient id={mainGradId} x1="0.15" y1="0" x2="0.85" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#fffdf6' : '#555552'} />
+              <stop offset="48%" stopColor={isWhite ? '#efe8d9' : '#363634'} />
+              <stop offset="100%" stopColor={isWhite ? '#c9bfab' : '#171716'} />
+            </linearGradient>
+            <linearGradient id={accentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={isWhite ? '#f7f1e4' : '#434341'} />
+              <stop offset="100%" stopColor={isWhite ? '#b7ab94' : '#101010'} />
             </linearGradient>
           </>
         )}

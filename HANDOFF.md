@@ -1,6 +1,6 @@
 # HANDOFF.md — Current Project State
 
-- **Last Updated**: `2026-12-14`
+- **Last Updated**: `2026-12-15`
 - **Last Edited By**: Claude Code
 - **Git Branch / HEAD**: `main` (claude worktree branch pushed as `HEAD:main`; latest commits: `eb45c98` UI polish, plus full Aurora redesign)
 - **GitHub Remote**: `https://github.com/Donan123ooo/donan-chess`
@@ -18,7 +18,7 @@
    - Electron: `sandbox: true`, permission requests denied by default, window background updated to ink `#0a0f16`.
    - Admin seeding now honors `DONAN_ADMIN_PASSWORD`: when set, it is **authoritative** — the admin password is synced to exactly this value on every boot (so changing it in-app is temporary while the env var stays). Unset → default `admin` with a startup warning.
    - Dead `ensureUser()` (unauthenticated user lookup path) removed. Self-check: `npm run test:security` (`scripts/security-smoke.mjs`, boots the server on a temp data dir).
-2. **More boards, pieces and move animations**: 4 new board themes (`mint-breeze`, `amber-dunes`, `rosewood`, `olive-grove`), 4 new piece styles (`emerald`, `onyx`, `glacier`, `sakura` with SVG gradients), 3 new piece animations (`float`, `ripple`, `zoom`). All wired through `SettingsModal` lists, `ChessBoard` mapping and `translations.ts` (vi/en).
+2. **More boards, pieces and move animations**: 5 new board themes (`mint-breeze`, `amber-dunes`, `rosewood`, `olive-grove`, plus `stone-marble` — the chess.com-style veined marble board with orange `#e0b26f` last-move squares), 5 new piece styles (`emerald`, `onyx`, `glacier`, `sakura`, plus `stone3d` — 3D Staunton stone pieces with ivory/charcoal gradients and cast shadows), 3 new piece animations (`float`, `ripple`, `zoom`). All wired through `SettingsModal` lists, `ChessBoard` mapping and `translations.ts` (vi/en). The last two were modeled on the chess.com recording supplied by the user.
 3. **App release automation**: `npm run release:apps` = build signed APK + portable EXE + `npm run publish:apps` (`scripts/publish-apps.mjs` uploads `DonanChess-Android.apk` / `DonanChess-Portable.exe` to the latest GitHub Release with `--clobber`, so `/download/*` always serves the current build). Electron version pinned to `45.6.1` so `electron-builder` can resolve it from a worktree. Published `v3.0.20`: APK 5,341,906 B, EXE 189,113,190 B (2026-12-14).
 4. **Full UI redesign — "Donan Aurora" theme + new mobile home**:
    - New default app theme `aurora` (`src/data/themes.ts`, `AppThemeId` in `src/types/chess.ts`): deep ink backgrounds (`#0a0f16`…`#172834`) with mint/teal accents (`#34d399`, `#5eead4`, `#a7f3d0`). `src/utils/storage.ts` defaults to it and force-migrates existing saves (key `donan_aurora_default_v3`); board theme defaults to `tivoli`.

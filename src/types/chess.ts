@@ -40,7 +40,8 @@ export type BoardThemeId =
   | 'mint-breeze'
   | 'amber-dunes'
   | 'rosewood'
-  | 'olive-grove';
+  | 'olive-grove'
+  | 'stone-marble';
 
 export type PieceStyle =
   | 'neo'
@@ -54,7 +55,8 @@ export type PieceStyle =
   | 'emerald'
   | 'onyx'
   | 'glacier'
-  | 'sakura';
+  | 'sakura'
+  | 'stone3d';
 export type CoordMode = 'inside' | 'outside' | 'none';
 export type AnimationStyle =
   | 'snappy'

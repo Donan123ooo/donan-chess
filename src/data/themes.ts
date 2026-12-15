@@ -526,6 +526,21 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     textureLight: 'linear-gradient(135deg, rgba(255,255,255,0.36), rgba(190,110,120,0.1))',
     textureDark: 'linear-gradient(135deg, rgba(255,215,220,0.1), rgba(63,20,28,0.18))',
   },
+  'stone-marble': {
+    id: 'stone-marble',
+    nameVi: 'Đá Cẩm Thạch',
+    nameEn: 'Stone Marble',
+    light: '#ded9cf',
+    dark: '#4b4a46',
+    lastMoveLight: '#e0b26f',
+    lastMoveDark: '#a67c4d',
+    coordLight: '#5a5449',
+    coordDark: '#efece4',
+    textureLight:
+      'radial-gradient(ellipse at 22% 28%, rgba(255,255,255,0.6) 0%, transparent 58%), radial-gradient(ellipse at 78% 72%, rgba(160,150,132,0.16) 0%, transparent 60%), repeating-linear-gradient(118deg, rgba(148,138,120,0.09) 0 2px, transparent 2px 9px), linear-gradient(135deg, #e9e4da 0%, #d3ccbe 100%)',
+    textureDark:
+      'radial-gradient(circle at 72% 22%, rgba(255,255,255,0.12) 0%, transparent 55%), radial-gradient(circle at 26% 78%, rgba(0,0,0,0.18) 0%, transparent 60%), repeating-linear-gradient(126deg, rgba(255,255,255,0.045) 0 2px, transparent 2px 8px), linear-gradient(135deg, #565450 0%, #3a3936 100%)',
+  },
   'olive-grove': {
     id: 'olive-grove',
     nameVi: 'Rừng Ô Liu',

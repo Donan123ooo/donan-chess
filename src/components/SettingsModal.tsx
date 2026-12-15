@@ -189,6 +189,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     'onyx',
     'glacier',
     'sakura',
+    'stone3d',
   ];
   const ANIM_STYLES: AnimationStyle[] = [
     'snappy',
