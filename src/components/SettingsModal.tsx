@@ -239,8 +239,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Checkmate Settings Header */}
         <div
           style={{
-            height: 54,
-            padding: '0 14px',
+            height: 'calc(54px + env(safe-area-inset-top, 0px))',
+            padding: 'env(safe-area-inset-top, 0px) 14px 0',
             background: '#12202c',
             borderBottom: '1px solid rgba(167, 243, 208, 0.16)',
             display: 'flex',
@@ -277,7 +277,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '14px 16px 26px',
+            padding: '14px 16px calc(26px + env(safe-area-inset-bottom, 0px))',
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
