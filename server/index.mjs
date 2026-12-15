@@ -457,10 +457,13 @@ export async function startServer(port = Number(process.env.PORT || 3001)) {
         scheduleSave();
       }
       const envPassword = (process.env.DONAN_ADMIN_PASSWORD || '').trim();
-      if (envPassword && existing.passwordHash && verifyPassword('admin', existing.passwordHash)) {
-        // Upgrade a still-default admin password when the env var is provided.
-        existing.passwordHash = hashPassword(envPassword);
-        scheduleSave(true);
+      if (envPassword) {
+        // The env var is authoritative: admin always ends up with exactly this password.
+        if (!existing.passwordHash || !verifyPassword(envPassword, existing.passwordHash)) {
+          existing.passwordHash = hashPassword(envPassword);
+          scheduleSave(true);
+          console.log('[security] Admin password synced from DONAN_ADMIN_PASSWORD.');
+        }
       } else if (existing.passwordHash && verifyPassword('admin', existing.passwordHash)) {
         console.warn(
           '[security] Admin account still uses the default password "admin". Set DONAN_ADMIN_PASSWORD and restart.',
